@@ -6,6 +6,35 @@ A local helper that opens Naukri in a visible browser, lets you sign in yourself
 
 The local demo now has Candidate and Admin entry options. Candidates can browse the question bank and filter by interview focus, easy/moderate/difficult difficulty, and short/long answers. Each bank question includes a sample answer. Candidates can also generate a voice interview using their selected difficulty and answer length. Admins first see the question bank in a read-only card view; the add/edit form appears when they choose to add or edit a question.
 
+### Architecture
+
+```mermaid
+flowchart TD
+    Browser["Browser UI<br/>public/index.html, app.js, styles.css"]
+    Server["Local Node.js server<br/>127.0.0.1:4173"]
+    Bank["Question bank<br/>data/question-bank.json"]
+    Ollama["Ollama service<br/>127.0.0.1:11434"]
+    Model["Local model<br/>qwen3:4b by default"]
+    Voice["Browser speech APIs<br/>speech synthesis + speech recognition"]
+
+    Browser -->|"HTTP API requests"| Server
+    Server -->|"Read and write questions"| Bank
+    Server -->|"Generate questions, evaluate answers,<br/>create final report"| Ollama
+    Ollama --> Model
+    Browser -->|"Questions and feedback to speak"| Voice
+    Voice -->|"Recognized transcript"| Browser
+```
+
+The browser handles the interface, speaks interview questions using speech synthesis, and converts spoken answers into transcripts using browser speech recognition. The Node.js server validates API requests, serves the UI, manages question-bank data, and sends question-generation, answer-evaluation, and report requests to Ollama. The question bank is initialized from `src/question-bank-seed.js` when `data/question-bank.json` does not yet exist.
+
+Key implementation files:
+
+- `public/index.html`, `public/app.js`, `public/styles.css` — browser interface and voice-interview flow.
+- `src/interviewer-server.js` — local web server and API routes.
+- `src/interviewer-model.js` — Ollama connection, prompts, and model-response validation.
+- `src/question-bank-store.js` — question-bank validation and local persistence.
+- `src/question-bank-seed.js` — initial sample questions and answers.
+
 The demo role selector is not real login or security: anyone using this local app can choose Admin. Question bank changes persist locally in the ignored `data/question-bank.json` file. Do not expose this unauthenticated demo to the internet.
 
 The interviewer uses Ollama on this computer. The default model is `qwen3:4b`; if it is missing, install it with `ollama pull qwen3:4b`. Ollama must be running locally at `127.0.0.1:11434`.
