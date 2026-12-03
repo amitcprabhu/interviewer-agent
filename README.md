@@ -1,7 +1,5 @@
-# Naukri Job Search Assistant
-
-A local helper that opens Naukri in a visible browser, lets you sign in yourself, searches India-wide Java Lead and Java Architect listings for 15+ years of experience, and saves detected job links to `data/search-results.json`.
-
+# AI interviewer Agent
+A browser-based technical interviewing platform implemented with HTML, CSS, JavaScript, and a local Node.js service. Browser speech APIs enable synthesized interviewer prompts and microphone-based response transcription. The server orchestrates Ollama for question generation, rubric-based evaluation, and interview-report synthesis. Candidate and Admin workflows use a categorized question bank persisted locally in JSON format. Interview transcripts are not retained by the application; browser speech recognition may transmit audio to its provider.
 ## AI interviewer practice MVP
 
 The local demo now has Candidate and Admin entry options. Candidates can browse the question bank and filter by interview focus, easy/moderate/difficult difficulty, and short/long answers. Each bank question includes a sample answer. Candidates can also generate a voice interview using their selected difficulty and answer length. Admins first see the question bank in a read-only card view; the add/edit form appears when they choose to add or edit a question.
