@@ -7,8 +7,8 @@ This repository contains two local tools: a browser-driven Naukri job-search hel
 ### Capabilities
 
 - Candidate and Admin demo workspaces.
-- Question bank browsing and filtering by technical focus, difficulty, and answer length.
-- Read-only question and sample-answer cards for Admin, with add, edit, and delete actions available.
+- Admin can browse and manage questions and sample answers across technical focuses.
+- Candidates can start voice interviews without seeing the question bank.
 - Voice-only interview sessions with five generated questions, per-question evaluation, and a final report.
 
 ### Architecture

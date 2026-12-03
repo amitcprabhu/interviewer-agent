@@ -48,50 +48,17 @@
             <div>
               <p class="eyebrow">CANDIDATE WORKSPACE</p>
               <h1>Explore and practice.</h1>
-              <p>Browse curated questions and sample answers, or try a voice interview.</p>
+              <p>Prepare for an interview with guided voice practice.</p>
             </div>
             <button class="button button-quiet" id="candidate-home" type="button">← Switch role</button>
           </div>
           <div class="workspace-actions">
             <div>
-              <h2>Question bank</h2>
-              <p>Filter by focus, difficulty, and expected answer length.</p>
+              <h2>AI voice interview</h2>
+              <p>Choose an interview focus and practice preferences to get started.</p>
             </div>
-            <button class="button button-primary" id="open-interview-setup" type="button">Start AI interview with these filters <span aria-hidden="true">→</span></button>
+            <button class="button button-primary" id="open-interview-setup" type="button">Start an interview <span aria-hidden="true">→</span></button>
           </div>
-          <div class="filter-row">
-            <label for="bank-filter-role">Focus</label>
-            <div class="select-wrap">
-              <select id="bank-filter-role">
-                <option value="all">All focuses</option>
-                <option value="java">Java engineering</option>
-                <option value="javascript">JavaScript engineering</option>
-                <option value="python">Python engineering</option>
-                <option value="backend">Backend &amp; APIs</option>
-                <option value="system-design">System design</option>
-                <option value="playwright">Playwright automation testing</option>
-              </select><span aria-hidden="true">⌄</span>
-            </div>
-            <label for="bank-filter-difficulty">Difficulty</label>
-            <div class="select-wrap">
-              <select id="bank-filter-difficulty">
-                <option value="all">All difficulties</option>
-                <option value="easy">Easy</option>
-                <option value="moderate">Moderate</option>
-                <option value="difficult">Difficult</option>
-              </select><span aria-hidden="true">⌄</span>
-            </div>
-            <label for="bank-filter-length">Answer length</label>
-            <div class="select-wrap">
-              <select id="bank-filter-length">
-                <option value="all">Any length</option>
-                <option value="short">Short answer</option>
-                <option value="long">Long answer</option>
-              </select><span aria-hidden="true">⌄</span>
-            </div>
-          </div>
-          <p class="bank-status" id="candidate-bank-status" aria-live="polite"></p>
-          <div class="candidate-bank-list" id="candidate-bank-list"></div>
         </section>
 
         <section class="view admin-view hidden" id="admin-view">

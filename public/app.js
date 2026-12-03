@@ -66,12 +66,10 @@
   document.getElementById('admin-home').addEventListener('click', returnToRoleSelection);
   document.getElementById('setup-home').addEventListener('click', () => showView(candidateView));
   document.getElementById('open-interview-setup').addEventListener('click', () => {
-    applyCandidateFiltersToSetup();
+    updateSessionFormatSummary();
+    document.getElementById('setup-prefill-note').textContent = 'Choose your focus, difficulty, and answer length for this interview.';
     showView(setupView);
     refreshModelStatus();
-  });
-  ['bank-filter-role', 'bank-filter-difficulty', 'bank-filter-length'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', renderCandidateBank);
   });
   ['difficulty', 'answer-length'].forEach((id) => {
     document.getElementById(id).addEventListener('change', updateSessionFormatSummary);
@@ -125,10 +123,9 @@
     document.getElementById('role-indicator').textContent = `${role === 'admin' ? 'Admin' : 'Candidate'} · local demo`;
     if (role === 'admin') {
       showView(adminView);
-      loadQuestionBank('admin');
+      loadQuestionBank();
     } else {
       showView(candidateView);
-      loadQuestionBank('candidate');
     }
   }
 
@@ -138,72 +135,25 @@
     showView(homeView);
   }
 
-  async function loadQuestionBank(role) {
+  async function loadQuestionBank() {
     bankLoading = true;
-    setBankStatus(role, 'Loading question bank…');
+    setBankStatus('Loading question bank…');
     try {
       const data = await requestJson('/api/question-bank');
       bankQuestions = Array.isArray(data.questions) ? data.questions : [];
-      renderCandidateBank();
       renderAdminBank();
-      setBankStatus(role, bankQuestions.length ? '' : 'There are no questions in the bank yet.');
+      setBankStatus(bankQuestions.length ? '' : 'There are no questions in the bank yet.');
     } catch (error) {
-      setBankStatus(role, `Could not load question bank: ${error.message}`);
+      setBankStatus(`Could not load question bank: ${error.message}`);
     } finally {
       bankLoading = false;
     }
   }
 
-  function setBankStatus(role, message) {
-    const status = document.getElementById(role === 'admin' ? 'admin-bank-status' : 'candidate-bank-status');
+  function setBankStatus(message) {
+    const status = document.getElementById('admin-bank-status');
     status.textContent = message;
-    if (role === 'admin') {
-      document.getElementById('admin-bank-count').textContent = message || `${bankQuestions.length} questions in the local bank`;
-    }
-  }
-
-  function renderCandidateBank() {
-    const list = document.getElementById('candidate-bank-list');
-    list.replaceChildren();
-    const role = document.getElementById('bank-filter-role').value;
-    const difficulty = document.getElementById('bank-filter-difficulty').value;
-    const answerLength = document.getElementById('bank-filter-length').value;
-    const filtered = bankQuestions.filter((question) => (
-      (role === 'all' || question.role === role)
-      && (difficulty === 'all' || question.difficulty === difficulty)
-      && (answerLength === 'all' || question.answerLength === answerLength)
-    ));
-
-    if (!filtered.length && !bankLoading) {
-      document.getElementById('candidate-bank-status').textContent = 'No questions match these filters. Try another combination.';
-      return;
-    }
-    if (filtered.length) {
-      document.getElementById('candidate-bank-status').textContent = `${filtered.length} question${filtered.length === 1 ? '' : 's'} found`;
-    }
-
-    filtered.forEach((question) => {
-      const card = document.createElement('article');
-      card.className = 'bank-question-card';
-      const tags = document.createElement('div');
-      tags.className = 'bank-tags';
-      tags.append(
-        createTag(roleLabels[question.role], 'role-tag'),
-        createTag(question.topic, 'topic-tag'),
-        createTag(capitalize(question.difficulty), `difficulty-${question.difficulty}`),
-        createTag(`${capitalize(question.answerLength)} answer`, 'length-tag'),
-      );
-      const prompt = document.createElement('h3');
-      prompt.textContent = question.question;
-      const answerLabel = document.createElement('p');
-      answerLabel.className = 'sample-answer-label';
-      answerLabel.textContent = 'SAMPLE ANSWER';
-      const answer = document.createElement('p');
-      answer.className = 'sample-answer';
-      answer.textContent = question.sampleAnswer;
-      card.append(tags, prompt, answerLabel, answer);
-      list.append(card);
-    });
+    document.getElementById('admin-bank-count').textContent = message || `${bankQuestions.length} questions in the local bank`;
   }
 
   function createTag(label, className) {
@@ -295,7 +245,7 @@
       sampleAnswer: document.getElementById('bank-sample-answer').value,
     };
     document.getElementById('save-bank-question').disabled = true;
-    setBankStatus('admin', id ? 'Saving question…' : 'Adding question…');
+    setBankStatus(id ? 'Saving question…' : 'Adding question…');
     try {
       const data = await requestJson(id ? `/api/question-bank/${encodeURIComponent(id)}` : '/api/question-bank', {
         method: id ? 'PUT' : 'POST',
@@ -311,7 +261,7 @@
       renderAdminBank();
       document.getElementById('admin-bank-status').textContent = id ? 'Question updated.' : 'Question added.';
     } catch (error) {
-      setBankStatus('admin', `Could not save question: ${error.message}`);
+      setBankStatus(`Could not save question: ${error.message}`);
     } finally {
       document.getElementById('save-bank-question').disabled = false;
     }
@@ -321,7 +271,7 @@
     if (!window.confirm(`Delete “${question.question}” from the question bank?`)) {
       return;
     }
-    setBankStatus('admin', 'Deleting question…');
+    setBankStatus('Deleting question…');
     try {
       await requestJson(`/api/question-bank/${encodeURIComponent(question.id)}`, {
         method: 'DELETE',
@@ -331,7 +281,7 @@
       renderAdminBank();
       document.getElementById('admin-bank-status').textContent = 'Question deleted.';
     } catch (error) {
-      setBankStatus('admin', `Could not delete question: ${error.message}`);
+      setBankStatus(`Could not delete question: ${error.message}`);
     }
   }
 
@@ -339,30 +289,6 @@
     const difficulty = document.getElementById('difficulty').value;
     const answerLength = document.getElementById('answer-length').value;
     document.getElementById('session-format-summary').textContent = `${capitalize(difficulty)} · ${answerLength}-answer practice`;
-  }
-
-  function applyCandidateFiltersToSetup() {
-    const roleFilter = document.getElementById('bank-filter-role').value;
-    const difficultyFilter = document.getElementById('bank-filter-difficulty').value;
-    const answerLengthFilter = document.getElementById('bank-filter-length').value;
-    if (roleFilter !== 'all') {
-      document.getElementById('role').value = roleFilter;
-    }
-    if (difficultyFilter !== 'all') {
-      document.getElementById('difficulty').value = difficultyFilter;
-    }
-    if (answerLengthFilter !== 'all') {
-      document.getElementById('answer-length').value = answerLengthFilter;
-    }
-    updateSessionFormatSummary();
-    const carried = [
-      roleFilter !== 'all' ? 'focus' : '',
-      difficultyFilter !== 'all' ? 'difficulty' : '',
-      answerLengthFilter !== 'all' ? 'answer length' : '',
-    ].filter(Boolean);
-    document.getElementById('setup-prefill-note').textContent = carried.length
-      ? `Carried from your question-bank filters: ${carried.join(', ')}. Adjust any setting here if needed.`
-      : 'Choose your focus, difficulty, and answer length for this interview.';
   }
 
   async function refreshModelStatus() {
