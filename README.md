@@ -72,6 +72,6 @@ $env:OLLAMA_MODEL = "your-model-name"
 npm.cmd run interviewer
 ```
 
-The browser requires speech synthesis and microphone speech recognition. The application does not persist interview transcripts; recognized text is sent to the local Ollama service for evaluation. Depending on the browser, microphone audio may be processed by its speech-recognition provider.
+The browser requires speech synthesis and microphone speech recognition. Spoken prompts use an available browser voice; voice quality varies by device. The application does not persist interview transcripts; recognized text is sent to the local Ollama service for evaluation. Depending on the browser, microphone audio may be processed by its speech-recognition provider.
 
 The Candidate/Admin selector is for demonstration only and is not authentication. Anyone with access to the application can select Admin. Question-bank changes are stored locally in the ignored `data/question-bank.json` file. The server binds to loopback for local use; do not expose this demo to the internet.

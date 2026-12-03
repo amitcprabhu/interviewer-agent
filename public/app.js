@@ -26,6 +26,7 @@
     && 'speechSynthesis' in window
     && typeof window.SpeechSynthesisUtterance === 'function',
   );
+  const preferredSpeechLanguage = navigator.language || 'en-US';
   const roleLabels = {
     java: 'JAVA ENGINEERING',
     javascript: 'JAVASCRIPT ENGINEERING',
@@ -48,12 +49,15 @@
   let selectedDemoRole = '';
   let bankQuestions = [];
   let bankLoading = false;
+  let interviewerVoice = null;
 
   if (!voiceSupported) {
     micToggle.disabled = true;
     voiceSupportNote.textContent = 'Voice-only mode needs speech recognition and spoken playback. Try a current version of Chrome or Edge.';
   } else {
     voiceSupportNote.textContent = 'Voice mode is ready. Your browser may process microphone audio using its speech-recognition service.';
+    selectInterviewerVoice();
+    window.speechSynthesis.onvoiceschanged = selectInterviewerVoice;
   }
 
   form.addEventListener('submit', (event) => {
@@ -82,7 +86,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
     document.getElementById('bank-topic').focus();
   });
-  document.getElementById('repeat-question').addEventListener('click', speakQuestion);
+  document.getElementById('repeat-question').addEventListener('click', () => speakQuestion(true));
   submitButton.addEventListener('click', () => submitCurrentAnswer(false));
   skipButton.addEventListener('click', () => submitCurrentAnswer(true));
   nextButton.addEventListener('click', goToNextQuestion);
@@ -390,13 +394,48 @@
     }
     window.speechSynthesis.cancel();
     const utterance = new window.SpeechSynthesisUtterance(text);
-    utterance.rate = 0.96;
+    interviewerVoice = interviewerVoice || selectInterviewerVoice();
+    if (interviewerVoice) {
+      utterance.voice = interviewerVoice;
+      utterance.lang = interviewerVoice.lang;
+    } else {
+      utterance.lang = preferredSpeechLanguage;
+    }
+    utterance.rate = 0.94;
+    utterance.pitch = 1;
+    utterance.volume = 1;
     window.speechSynthesis.speak(utterance);
   }
 
-  function speakQuestion() {
+  function selectInterviewerVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    const englishVoices = voices.filter((voice) => /^en(-|$)/i.test(voice.lang));
+    const candidates = englishVoices.length ? englishVoices : voices;
+    if (candidates.length === 0) {
+      return null;
+    }
+
+    const preferredLanguage = preferredSpeechLanguage.toLowerCase();
+    interviewerVoice = candidates.reduce((preferred, voice) => {
+      const voiceName = voice.name.toLowerCase();
+      const voiceLanguage = voice.lang.toLowerCase();
+      const score = (voice.localService ? 5 : 0)
+        + (voice.default ? 2 : 0)
+        + (voiceLanguage === preferredLanguage ? 3 : 0)
+        + (/natural|neural|enhanced/i.test(voiceName) ? 2 : 0);
+      return !preferred || score > preferred.score ? { voice, score } : preferred;
+    }, null).voice;
+    return interviewerVoice;
+  }
+
+  function speakQuestion(isRepeat) {
     if (session && session.questions[currentQuestion]) {
-      speakText(session.questions[currentQuestion].prompt);
+      const introduction = isRepeat
+        ? ''
+        : currentQuestion === 0
+          ? "Let's get started. "
+          : "Let's move on to the next question. ";
+      speakText(`${introduction}${session.questions[currentQuestion].prompt}`);
     }
   }
 
@@ -581,7 +620,7 @@
       : 'Next question <span aria-hidden="true">→</span>';
     feedbackPanel.classList.remove('hidden');
     if (!skipped) {
-      speakText(`Your practice score is ${evaluation.score} out of five. ${evaluation.summary}`);
+      speakText(`Thanks for talking that through. You scored ${evaluation.score} out of five. ${evaluation.summary}`);
     }
   }
 
@@ -659,7 +698,7 @@
         }),
       });
       renderReport(report, completedAnswers.length);
-      speakText(`${report.overall_feedback} ${report.recommendation}`);
+      speakText(`You've completed the interview. Here's your overall feedback. ${report.overall_feedback} For a next step, ${report.recommendation}`);
     } catch (error) {
       document.getElementById('average-score').textContent = '—';
       document.getElementById('results-message').textContent = 'The local model could not generate your report.';
