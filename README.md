@@ -1,69 +1,126 @@
-# Naukri Job Search Assistant
+# Local Job Search and AI Interview Assistant
 
-A local helper that opens Naukri in a visible browser, lets you sign in yourself, searches India-wide Java Lead and Java Architect listings for 15+ years of experience, and saves detected job links to `data/search-results.json`.
+This repository contains two local tools: a browser-driven Naukri job-search helper and a voice-based technical interview practice application. The interview application uses a locally hosted Ollama model to generate questions, assess spoken answers, and produce a final report.
 
-## AI interviewer practice MVP
+## AI interviewer
 
-The local demo now has Candidate and Admin entry options. Candidates can browse the question bank and filter by interview focus, easy/moderate/difficult difficulty, and short/long answers. Each bank question includes a sample answer. Candidates can also generate a voice interview using their selected difficulty and answer length. Admins first see the question bank in a read-only card view; the add/edit form appears when they choose to add or edit a question.
+### Capabilities
+
+- Candidate and Admin demo workspaces.
+- Question bank browsing and filtering by technical focus, difficulty, and answer length.
+- Read-only question and sample-answer cards for Admin, with add, edit, and delete actions available.
+- Voice-only interview sessions with five generated questions, per-question evaluation, and a final report.
 
 ### Architecture
 
 ```mermaid
 flowchart TD
-    Browser["Browser UI<br/>public/index.html, app.js, styles.css"]
-    Server["Local Node.js server<br/>127.0.0.1:4173"]
-    Bank["Question bank<br/>data/question-bank.json"]
-    Ollama["Ollama service<br/>127.0.0.1:11434"]
-    Model["Local model<br/>qwen3:4b by default"]
-    Voice["Browser speech APIs<br/>speech synthesis + speech recognition"]
+    Browser["Browser UI<br/>HTML, CSS, JavaScript"]
+    Voice["Browser speech APIs<br/>speech synthesis and recognition"]
+    Server["Node.js HTTP server<br/>127.0.0.1:4173"]
+    Bank["Local question bank<br/>data/question-bank.json"]
+    Ollama["Ollama API<br/>127.0.0.1:11434"]
+    Model["Local LLM<br/>qwen3:4b by default"]
 
     Browser -->|"HTTP API requests"| Server
-    Server -->|"Read and write questions"| Bank
-    Server -->|"Generate questions, evaluate answers,<br/>create final report"| Ollama
+    Browser -->|"Speak prompts and feedback"| Voice
+    Voice -->|"Transcribed answer"| Browser
+    Server -->|"Read and update"| Bank
+    Server -->|"Generate questions, evaluate answers,<br/>and create report"| Ollama
     Ollama --> Model
-    Browser -->|"Questions and feedback to speak"| Voice
-    Voice -->|"Recognized transcript"| Browser
 ```
 
-The browser handles the interface, speaks interview questions using speech synthesis, and converts spoken answers into transcripts using browser speech recognition. The Node.js server validates API requests, serves the UI, manages question-bank data, and sends question-generation, answer-evaluation, and report requests to Ollama. The question bank is initialized from `src/question-bank-seed.js` when `data/question-bank.json` does not yet exist.
+The browser renders the application, speaks interviewer prompts, and transcribes spoken answers. The Node.js server serves the UI, validates requests, manages question-bank persistence, and calls Ollama for question generation, answer evaluation, and report generation. If no saved bank exists, it is initialized from `src/question-bank-seed.js`.
 
 Key implementation files:
 
-- `public/index.html`, `public/app.js`, `public/styles.css` — browser interface and voice-interview flow.
-- `src/interviewer-server.js` — local web server and API routes.
-- `src/interviewer-model.js` — Ollama connection, prompts, and model-response validation.
-- `src/question-bank-store.js` — question-bank validation and local persistence.
-- `src/question-bank-seed.js` — initial sample questions and answers.
+- `public/index.html`, `public/app.js`, `public/styles.css` — interface and browser-side interview flow.
+- `src/interviewer-server.js` — HTTP server and API routes.
+- `src/interviewer-model.js` — Ollama integration, prompts, and model-response validation.
+- `src/question-bank-store.js` — question validation and JSON persistence.
+- `src/question-bank-seed.js` — initial question and sample-answer data.
 
-The demo role selector is not real login or security: anyone using this local app can choose Admin. Question bank changes persist locally in the ignored `data/question-bank.json` file. Do not expose this unauthenticated demo to the internet.
+### Run the interviewer
 
-The interviewer uses Ollama on this computer. The default model is `qwen3:4b`; if it is missing, install it with `ollama pull qwen3:4b`. Ollama must be running locally at `127.0.0.1:11434`.
+Prerequisites: Node.js and Ollama installed on this computer.
 
-In PowerShell, run `npm.cmd run interviewer` and open [http://127.0.0.1:4173](http://127.0.0.1:4173). The model generates five questions for the selected focus and experience level, evaluates each spoken answer against a question-specific rubric, and generates a final report with an overall score, strengths, growth areas, and a suggested next step. Set `$env:OLLAMA_MODEL` before starting the server to use a different model already installed in Ollama.
+1. Install project dependencies:
 
-The interview is voice-only and requires a browser with speech synthesis and microphone speech recognition, such as current Chrome or Edge. The app does not save transcripts. They are sent to the local Ollama service for evaluation; your browser may separately send microphone audio to its own speech-recognition service.
+   ```powershell
+   npm install
+   ```
 
-## Setup
+2. Download the default model if it is not already installed:
 
-1. Install Node.js.
-2. Run `npm install`.
-3. Run `npx playwright install chromium`.
-4. Put your CV in `data/documents/` as a PDF, TXT, or Markdown file.
+   ```powershell
+   ollama pull qwen3:4b
+   ```
 
-## Search
+3. Ensure Ollama is running. The application expects its API at `http://127.0.0.1:11434`.
+4. Start the interviewer:
 
-Run `npm run search`. Sign in directly in the opened browser and press Enter in the terminal when ready. The browser profile is stored locally in `.local/naukri-profile` so the session can persist between runs. Search results are saved locally.
+   ```powershell
+   npm.cmd run interviewer
+   ```
 
-Searches cover India because the profile indicates you are open to relocate anywhere in the country. The minimum experience filter is 15 years.
+5. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in a supported browser, such as current Chrome or Edge.
 
-To run search and then bulk apply in one command, use `npm run search-and-apply`. It completes the search first, then shows the application batch for your review.
+To select another model that is already installed in Ollama, set the environment variable before starting the server:
 
-## Bulk apply
+```powershell
+$env:OLLAMA_MODEL = "your-model-name"
+npm.cmd run interviewer
+```
 
-After searching, run `npm run apply`. It displays up to 10 Naukri job listings and requires you to type `APPLY BATCH` before clicking any Apply controls. Review the list carefully first. The script uses the resume already saved in your Naukri account; it does not invent answers to application questions. When it cannot confirm an application outcome or encounters additional steps, it pauses for you to review and complete or skip that application. If no Apply control appears, it waits up to 10 seconds and reports the page title, URL, and visible actions so you can check for sign-in prompts, CAPTCHA, or an unavailable listing. Outcomes are recorded in `data/application-results.json`.
+The browser requires speech synthesis and microphone speech recognition. The application does not persist interview transcripts; recognized text is sent to the local Ollama service for evaluation. Depending on the browser, microphone audio may be processed by its speech-recognition provider.
 
-## Retrieve profile context
+The Candidate/Admin selector is for demonstration only and is not authentication. Anyone with access to the application can select Admin. Question-bank changes are stored locally in the ignored `data/question-bank.json` file. The server binds to loopback for local use; do not expose this demo to the internet.
 
-Run `npm run rag -- "How many years of Java and Spring Boot experience do I have?"` to retrieve relevant snippets from `data/profile.json` and documents in `data/documents/`. This is local keyword-based retrieval, not an AI-generated answer; use the returned facts when drafting a response.
+## Naukri job-search tools
 
-Your profile details are in `data/profile.json`. Update them there if anything changes. Never put your Naukri password in this project; enter it only on Naukri's own sign-in page. The persistent browser profile contains authentication cookies, so keep `.local/` private and do not share it.
+Install the project dependencies and Playwright's Chromium browser:
+
+```powershell
+npm install
+npx playwright install chromium
+```
+
+The search and application tools use Playwright to open a visible browser so you can sign in to Naukri yourself.
+
+### Search for jobs
+
+Run:
+
+```powershell
+npm run search
+```
+
+The search is configured for India-wide Java Lead and Java Architect roles with a minimum of 15 years of experience. Sign in directly in the browser, then press Enter in the terminal when ready. Search results are saved to `data/search-results.json`. The browser profile is stored in `.local/naukri-profile` to retain the local session.
+
+To search and then review a batch of applications in one run:
+
+```powershell
+npm run search-and-apply
+```
+
+### Review and apply to jobs
+
+After searching, run:
+
+```powershell
+npm run apply
+```
+
+The tool displays up to 10 listings and requires you to type `APPLY BATCH` before it clicks any Apply controls. Review the listings first. It uses the resume already saved in your Naukri account and does not invent answers to application questions. If an application needs additional steps or its outcome cannot be confirmed, the tool pauses for your review. If no Apply control appears, it waits up to 10 seconds and reports page details and visible actions for troubleshooting. Results are recorded in `data/application-results.json`.
+
+### Retrieve profile context
+
+Run the local keyword-based profile search with a question:
+
+```powershell
+npm run rag -- "How many years of Java and Spring Boot experience do I have?"
+```
+
+It retrieves relevant snippets from `data/profile.json` and documents in `data/documents/`; it does not generate an AI answer. Place PDF, TXT, or Markdown documents in `data/documents/` and keep profile details up to date in `data/profile.json`.
+
+Do not store your Naukri password in this project; enter it only on Naukri's sign-in page. The persistent browser profile contains authentication cookies, so keep `.local/` private and do not share it.
