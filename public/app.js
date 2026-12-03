@@ -32,6 +32,7 @@
     python: 'PYTHON ENGINEERING',
     backend: 'BACKEND & API ENGINEERING',
     'system-design': 'SYSTEM DESIGN',
+    playwright: 'PLAYWRIGHT AUTOMATION TESTING',
   };
 
   let session;

@@ -8,6 +8,7 @@ const roleLabels = {
   python: 'Python engineering',
   backend: 'backend and API engineering',
   'system-design': 'system design',
+  playwright: 'Playwright browser automation with the Playwright Test framework',
 };
 
 const experienceLabels = {

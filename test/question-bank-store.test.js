@@ -36,6 +36,28 @@ test('seeds a useful bank that covers all difficulty and answer-length filters',
     for (const answerLength of ['short', 'long']) {
       assert.ok(questions.some((item) => item.answerLength === answerLength));
     }
+    const playwrightQuestions = questions.filter((item) => item.role === 'playwright');
+    assert.equal(playwrightQuestions.length, 12);
+    assert.ok(playwrightQuestions.every((item) => /playwright/i.test(`${item.topic} ${item.question} ${item.sampleAnswer}`)));
+  });
+});
+
+test('adds missing Playwright defaults to an existing question bank without replacing saved questions', async () => {
+  await withTemporaryStore(async (store) => {
+    await fs.writeFile(store.filePath, JSON.stringify([{
+      ...question(),
+      id: 'existing-question',
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-01-01T00:00:00.000Z',
+    }]), 'utf8');
+
+    const questions = await store.list();
+    assert.equal(questions.length, 13);
+    assert.ok(questions.some((item) => item.id === 'existing-question'));
+    assert.equal(questions.filter((item) => item.role === 'playwright').length, 12);
+
+    const reloaded = await new QuestionBankStore(store.filePath).list();
+    assert.equal(reloaded.filter((item) => item.role === 'playwright').length, 12);
   });
 });
 

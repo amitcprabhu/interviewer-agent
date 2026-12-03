@@ -1,10 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  roleLabels,
   validateEvaluation,
   validateQuestions,
   validateReport,
 } = require('../src/interviewer-model');
+
+test('exposes Playwright automation as a supported interview focus', () => {
+  assert.match(roleLabels.playwright, /Playwright.*framework/);
+});
 
 test('accepts a complete set of five distinct generated questions', () => {
   const questions = Array.from({ length: 5 }, (_, index) => ({
