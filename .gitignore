@@ -1,0 +1,7 @@
+node_modules/
+.local/
+data/documents/*
+!data/documents/.gitkeep
+data/search-results.json
+data/application-results.json
+data/question-bank.json

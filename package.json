@@ -1,0 +1,18 @@
+{
+  "name": "naukri-job-search-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Naukri job search and profile retrieval helper",
+  "scripts": {
+    "search": "node src/search-jobs.js",
+    "apply": "node src/apply-jobs.js",
+    "search-and-apply": "node src/search-and-apply.js",
+    "rag": "node src/retrieve-profile.js",
+    "interviewer": "node src/interviewer-server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pdf-parse": "1.1.1",
+    "playwright": "^1.56.1"
+  }
+}

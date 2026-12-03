@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Interview Practice — AI Interviewer</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Interview Practice home">
+          <span class="brand-mark" aria-hidden="true">i</span>
+          <span>interview<span class="brand-light">practice</span></span>
+        </a>
+        <div class="topbar-note">
+          <span class="privacy-dot" aria-hidden="true"></span>
+          <span id="role-indicator">Local practice demo</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="view home-view" id="home-view">
+          <div class="home-heading">
+            <p class="eyebrow">WELCOME TO INTERVIEW PRACTICE</p>
+            <h1>Practice with<br><span class="accent-text">purpose.</span></h1>
+            <p>Choose how you want to use this local demo.</p>
+          </div>
+          <div class="role-cards">
+            <button class="role-card" id="candidate-login" type="button">
+              <span class="role-card-icon" aria-hidden="true">C</span>
+              <span class="role-card-copy"><strong>Candidate</strong><span>Explore questions or practice an interview.</span></span>
+              <span class="role-card-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="role-card" id="admin-login" type="button">
+              <span class="role-card-icon admin-icon" aria-hidden="true">A</span>
+              <span class="role-card-copy"><strong>Admin</strong><span>Manage the question bank and sample answers.</span></span>
+              <span class="role-card-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+          <p class="rubric-disclaimer demo-disclaimer">Demo roles only — there are no accounts or passwords. Anyone with access to this app can select Admin. Do not expose it to the internet.</p>
+        </section>
+
+        <section class="view candidate-view hidden" id="candidate-view">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">CANDIDATE WORKSPACE</p>
+              <h1>Explore and practice.</h1>
+              <p>Browse curated questions and sample answers, or try a voice interview.</p>
+            </div>
+            <button class="button button-quiet" id="candidate-home" type="button">← Switch role</button>
+          </div>
+          <div class="workspace-actions">
+            <div>
+              <h2>Question bank</h2>
+              <p>Filter by focus, difficulty, and expected answer length.</p>
+            </div>
+            <button class="button button-primary" id="open-interview-setup" type="button">Start AI interview with these filters <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="filter-row">
+            <label for="bank-filter-role">Focus</label>
+            <div class="select-wrap">
+              <select id="bank-filter-role">
+                <option value="all">All focuses</option>
+                <option value="java">Java engineering</option>
+                <option value="javascript">JavaScript engineering</option>
+                <option value="python">Python engineering</option>
+                <option value="backend">Backend &amp; APIs</option>
+                <option value="system-design">System design</option>
+              </select><span aria-hidden="true">⌄</span>
+            </div>
+            <label for="bank-filter-difficulty">Difficulty</label>
+            <div class="select-wrap">
+              <select id="bank-filter-difficulty">
+                <option value="all">All difficulties</option>
+                <option value="easy">Easy</option>
+                <option value="moderate">Moderate</option>
+                <option value="difficult">Difficult</option>
+              </select><span aria-hidden="true">⌄</span>
+            </div>
+            <label for="bank-filter-length">Answer length</label>
+            <div class="select-wrap">
+              <select id="bank-filter-length">
+                <option value="all">Any length</option>
+                <option value="short">Short answer</option>
+                <option value="long">Long answer</option>
+              </select><span aria-hidden="true">⌄</span>
+            </div>
+          </div>
+          <p class="bank-status" id="candidate-bank-status" aria-live="polite"></p>
+          <div class="candidate-bank-list" id="candidate-bank-list"></div>
+        </section>
+
+        <section class="view admin-view hidden" id="admin-view">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">ADMIN WORKSPACE · LOCAL DEMO</p>
+              <h1>Manage the question bank.</h1>
+              <p>Create, review, edit, and remove curated interview questions.</p>
+            </div>
+            <button class="button button-quiet" id="admin-home" type="button">← Switch role</button>
+          </div>
+          <div class="admin-layout">
+            <section class="admin-list-section">
+              <div class="workspace-actions admin-list-heading">
+                <div>
+                  <h2>Question bank <span class="read-only-label">READ-ONLY VIEW</span></h2>
+                  <p id="admin-bank-count">Loading questions…</p>
+                </div>
+                <button class="button button-primary" id="open-bank-form" type="button">Add question <span aria-hidden="true">+</span></button>
+              </div>
+              <p class="bank-status" id="admin-bank-status" aria-live="polite"></p>
+              <div class="admin-bank-list" id="admin-bank-list"></div>
+            </section>
+            <form class="admin-form hidden" id="bank-form">
+              <input id="bank-question-id" type="hidden">
+              <div class="card-heading">
+                <div>
+                  <p class="eyebrow">QUESTION EDITOR</p>
+                  <h2 id="bank-form-title">Add a question</h2>
+                </div>
+              </div>
+              <label class="field-label" for="bank-role">Interview focus</label>
+              <div class="select-wrap">
+                <select id="bank-role" required>
+                  <option value="java">Java engineering</option>
+                  <option value="javascript">JavaScript engineering</option>
+                  <option value="python">Python engineering</option>
+                  <option value="backend">Backend &amp; APIs</option>
+                  <option value="system-design">System design</option>
+                </select><span aria-hidden="true">⌄</span>
+              </div>
+              <div class="admin-select-row">
+                <div>
+                  <label class="field-label" for="bank-difficulty">Difficulty</label>
+                  <div class="select-wrap">
+                    <select id="bank-difficulty" required>
+                      <option value="easy">Easy</option>
+                      <option value="moderate">Moderate</option>
+                      <option value="difficult">Difficult</option>
+                    </select><span aria-hidden="true">⌄</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label" for="bank-answer-length">Answer format</label>
+                  <div class="select-wrap">
+                    <select id="bank-answer-length" required>
+                      <option value="short">Short answer</option>
+                      <option value="long">Long answer</option>
+                    </select><span aria-hidden="true">⌄</span>
+                  </div>
+                </div>
+              </div>
+              <label class="field-label" for="bank-topic">Topic</label>
+              <input class="text-field" id="bank-topic" maxlength="80" placeholder="e.g. Collections" required>
+              <label class="field-label" for="bank-question">Interview question</label>
+              <textarea class="text-field" id="bank-question" rows="3" maxlength="500" required></textarea>
+              <label class="field-label" for="bank-sample-answer">Sample answer / answer guide</label>
+              <textarea class="text-field" id="bank-sample-answer" rows="6" maxlength="4000" required></textarea>
+              <div class="admin-form-actions">
+                <button class="button button-quiet" id="cancel-bank-edit" type="button">Cancel</button>
+                <button class="button button-primary" id="save-bank-question" type="submit">Add to question bank <span aria-hidden="true">→</span></button>
+              </div>
+              <p class="local-note">Changes are saved to this computer’s local question bank. Demo roles are not secure authentication.</p>
+            </form>
+          </div>
+        </section>
+
+        <section class="view setup-view hidden" id="setup-view">
+          <div class="setup-back-row"><button class="text-button" id="setup-home" type="button">← Back to candidate workspace</button></div>
+          <div class="intro">
+            <p class="eyebrow">YOUR NEXT INTERVIEW, PRACTICED</p>
+            <h1>Show what you<br><span class="accent-text">know.</span></h1>
+            <p class="intro-copy">A calm space to practice explaining technical ideas out loud. Pick a focus, meet your interviewer, and take it one question at a time.</p>
+            <div class="intro-facts">
+              <span><span class="fact-icon">01</span> Answer by voice</span>
+              <span><span class="fact-icon">02</span> Go at your pace</span>
+              <span><span class="fact-icon">03</span> Get a practice review</span>
+            </div>
+          </div>
+
+          <form class="setup-card" id="setup-form">
+            <p class="setup-prefill-note" id="setup-prefill-note">Your question-bank filters are carried into this interview. You can adjust them here.</p>
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">LET'S GET STARTED</p>
+                <h2>Set up your session</h2>
+              </div>
+              <span class="setup-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3.5a5 5 0 0 0-5 5v3a5 5 0 0 0 10 0v-3a5 5 0 0 0-5-5Z"/><path d="M4.5 11.5v.8a7.5 7.5 0 0 0 15 0v-.8M12 19.8v2.7m-4 0h8"/></svg>
+              </span>
+            </div>
+
+            <label class="field-label" for="role">Interview focus</label>
+            <div class="select-wrap">
+              <select id="role" name="role">
+                <option value="java">Java engineering</option>
+                <option value="javascript">JavaScript engineering</option>
+                <option value="python">Python engineering</option>
+                <option value="backend">Backend &amp; APIs</option>
+                <option value="system-design">System design</option>
+              </select>
+              <span aria-hidden="true">⌄</span>
+            </div>
+
+            <label class="field-label" for="experience">Experience level</label>
+            <div class="select-wrap">
+              <select id="experience" name="experience">
+                <option value="early">Early career · 0–2 years</option>
+                <option value="mid" selected>Mid-level · 3–6 years</option>
+                <option value="senior">Senior · 7+ years</option>
+              </select>
+              <span aria-hidden="true">⌄</span>
+            </div>
+
+            <div class="admin-select-row">
+              <div>
+                <label class="field-label" for="difficulty">Question difficulty</label>
+                <div class="select-wrap">
+                  <select id="difficulty" name="difficulty">
+                    <option value="easy" selected>Easy</option>
+                    <option value="moderate">Moderate</option>
+                    <option value="difficult">Difficult</option>
+                  </select><span aria-hidden="true">⌄</span>
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="answer-length">Answer style</label>
+                <div class="select-wrap">
+                  <select id="answer-length" name="answer-length">
+                    <option value="short" selected>Short answer</option>
+                    <option value="long">Long answer</option>
+                  </select><span aria-hidden="true">⌄</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="session-summary">
+              <span class="summary-icon" aria-hidden="true">✦</span>
+              <span><strong>5 model-generated questions</strong><br><span id="session-format-summary">Easy · short-answer practice</span></span>
+            </div>
+            <button class="button button-primary button-full" type="submit">
+              Start your interview <span aria-hidden="true">→</span>
+            </button>
+            <p class="voice-support-note" id="voice-support-note" role="status">Checking voice support…</p>
+            <p class="local-model-status" id="local-model-status" role="status">Checking local model…</p>
+            <p class="local-note">This app does not save answers. Your browser may send microphone audio to its speech-recognition service.</p>
+          </form>
+
+          <p class="rubric-disclaimer">Questions and practice feedback are generated by a local AI model. Results are for learning, not hiring decisions.</p>
+        </section>
+
+        <section class="view interview-view hidden" id="interview-view" aria-labelledby="question-title">
+          <div class="interview-topline">
+            <button class="text-button" id="leave-interview" type="button"><span aria-hidden="true">←</span> End session</button>
+            <div class="progress-label" id="progress-label">QUESTION 1 OF 5</div>
+            <span class="live-pill"><span class="live-dot"></span> PRACTICE SESSION</span>
+          </div>
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+
+          <div class="interview-grid">
+            <article class="question-card">
+              <p class="eyebrow" id="question-category">TECHNICAL CONVERSATION</p>
+              <div class="question-number" id="question-number">01</div>
+              <h1 id="question-title"></h1>
+              <p class="question-hint" id="question-hint"></p>
+              <button class="listen-button" id="repeat-question" type="button">
+                <span class="listen-icon" aria-hidden="true">▶</span>
+                <span>Hear the question</span>
+              </button>
+              <div class="interviewer-caption">
+                <span class="avatar" aria-hidden="true">A</span>
+                <span><strong>Alex</strong><br>Your practice interviewer</span>
+              </div>
+            </article>
+
+            <section class="answer-card" aria-label="Your answer">
+              <div class="answer-heading">
+                <div>
+                  <p class="eyebrow">YOUR TURN</p>
+                  <h2>Answer out loud.</h2>
+                </div>
+                <span class="answer-time">Speak at your own pace</span>
+              </div>
+              <p class="transcript-label">LIVE TRANSCRIPT</p>
+              <div class="transcript-display" id="transcript-display" aria-live="polite" aria-atomic="true">Your spoken answer will appear here.</div>
+              <div class="mic-row">
+                <button class="button button-mic" id="mic-toggle" type="button">
+                  <span class="mic-symbol" aria-hidden="true">●</span>
+                  <span id="mic-label">Start speaking</span>
+                </button>
+                <span class="mic-status" id="mic-status" aria-live="polite">Your answer must be spoken.</span>
+              </div>
+              <div class="answer-actions">
+                <button class="button button-quiet" id="skip-question" type="button">Skip question</button>
+                <button class="button button-primary" id="submit-answer" type="button" disabled>Submit spoken answer <span aria-hidden="true">→</span></button>
+              </div>
+              <div class="feedback-panel hidden" id="feedback-panel" aria-live="polite">
+                <div class="feedback-score" id="feedback-score"></div>
+                <div class="feedback-copy">
+                  <strong id="feedback-title"></strong>
+                  <p id="feedback-message"></p>
+                  <p class="feedback-detail" id="feedback-detail"></p>
+                </div>
+                <button class="button button-primary" id="next-question" type="button">Next question <span aria-hidden="true">→</span></button>
+              </div>
+            </section>
+          </div>
+          <p class="rubric-disclaimer interview-disclaimer">AI feedback is a practice aid and may be inaccurate. Your transcripts are sent to the local Ollama service for evaluation.</p>
+        </section>
+
+        <section class="view results-view hidden" id="results-view" aria-labelledby="results-title">
+          <div class="results-heading">
+            <p class="eyebrow">SESSION COMPLETE</p>
+            <h1 id="results-title">Nice work showing up.</h1>
+            <p id="results-subtitle">Your model-generated interview assessment and next steps.</p>
+          </div>
+          <div class="results-summary">
+            <div class="results-score">
+              <span class="results-score-value" id="average-score">—</span>
+              <span class="results-score-label">overall AI<br>practice score</span>
+            </div>
+            <div class="results-summary-copy">
+              <strong id="results-message">Generating your report…</strong>
+              <p id="answered-count"></p>
+            </div>
+          </div>
+          <section class="report-details hidden" id="report-details" aria-label="AI interview report">
+            <p class="report-summary" id="report-summary"></p>
+            <div class="report-columns">
+              <div>
+                <h2>Strengths</h2>
+                <ul id="report-strengths"></ul>
+              </div>
+              <div>
+                <h2>Growth areas</h2>
+                <ul id="report-growth-areas"></ul>
+              </div>
+            </div>
+            <p class="report-recommendation" id="report-recommendation"></p>
+          </section>
+          <div class="review-heading">
+            <h2>Your question-by-question review</h2>
+            <span>Local AI model · <span id="report-model"></span></span>
+          </div>
+          <div class="review-list" id="review-list"></div>
+          <div class="results-actions">
+            <button class="button button-primary" id="new-interview" type="button">Practice again <span aria-hidden="true">→</span></button>
+          </div>
+          <p class="rubric-disclaimer">This app does not save transcripts. They are sent to the local Ollama model for assessment; your browser may separately process microphone audio through its speech-recognition service.</p>
+        </section>
+      </main>
+      <footer class="footer"><span>INTERVIEW PRACTICE</span><span>Made for learning, not judging.</span></footer>
+    </div>
+  </body>
+</html>
