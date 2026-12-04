@@ -69,6 +69,13 @@ Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`) and Ollama ins
 
 5. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in a supported browser, such as current Chrome or Edge.
 
+### SQLite setup and data
+
+- No separate SQLite server or package installation is required; the app uses Node.js's built-in `node:sqlite`.
+- On first startup, the app creates `data/question-bank.sqlite` and initializes the question bank automatically. It imports `data/question-bank.json` once if that legacy file exists; otherwise, it loads the bundled seed questions.
+- The Admin password is stored as a salted hash in the `admin_credentials` table. Set `ADMIN_PASSWORD` for the first startup only; once the credential is initialized, later launches do not need the variable.
+- The database is local and Git-ignored. Each fresh clone creates its own database, so do not commit the SQLite file. To keep local question-bank changes and Admin credentials, back up `data/question-bank.sqlite` while the app is stopped.
+
 The browser interface supports direct routes for `/candidate`, `/admin/login`, `/admin/questions`, `/interview/setup`, `/interview/session`, and `/interview/results`. Interview-session and results routes redirect to the candidate workspace if the in-memory session is unavailable.
 
 To select another model that is already installed in Ollama, set the environment variable before starting the server:
