@@ -5,4 +5,5 @@ data/documents/*
 data/search-results.json
 data/application-results.json
 data/question-bank.json
+data/question-bank.sqlite*
 start-interviewer.bat

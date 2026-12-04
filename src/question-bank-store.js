@@ -1,11 +1,13 @@
-const fs = require('node:fs/promises');
+const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
 const seedQuestions = require('./question-bank-seed');
 
 const roles = ['java', 'javascript', 'python', 'backend', 'system-design', 'playwright', 'oop'];
 const difficulties = ['easy', 'moderate', 'difficult'];
 const answerLengths = ['short', 'long'];
+const migratedFocuses = ['playwright', 'oop'];
 
 class QuestionBankError extends Error {
   constructor(message, statusCode) {
@@ -46,143 +48,227 @@ function requireText(value, field, maxLength) {
   return value.trim();
 }
 
+function questionFromRow(row) {
+  return {
+    id: row.id,
+    role: row.role,
+    difficulty: row.difficulty,
+    answerLength: row.answer_length,
+    topic: row.topic,
+    question: row.question,
+    sampleAnswer: row.sample_answer,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 class QuestionBankStore {
-  constructor(filePath) {
-    this.filePath = filePath;
-    this.questions = null;
-    this.loadPromise = null;
-    this.mutationQueue = Promise.resolve();
+  constructor(databasePath, legacyJsonPath) {
+    this.databasePath = databasePath;
+    this.legacyJsonPath = legacyJsonPath || databasePath.replace(/\.sqlite$/i, '.json');
+    fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+    this.database = new DatabaseSync(databasePath);
+    this.database.exec(`
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS question_bank_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS questions (
+        id TEXT PRIMARY KEY,
+        role TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        answer_length TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        question TEXT NOT NULL,
+        sample_answer TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+    this.initialized = false;
   }
 
   async load() {
-    if (this.questions) {
-      return this.questions;
+    this.initialize();
+    return this.readQuestions();
+  }
+
+  initialize() {
+    if (this.initialized) {
+      return;
     }
-    if (!this.loadPromise) {
-      this.loadPromise = this.readFromDisk();
-    }
+
     try {
-      return await this.loadPromise;
-    } finally {
-      this.loadPromise = null;
+      const marker = this.database.prepare(
+        'SELECT value FROM question_bank_meta WHERE key = ?',
+      ).get('initialized');
+      if (!marker) {
+        this.migrateInitialData();
+      }
+      this.addMissingFocusSeeds();
+      this.initialized = true;
+    } catch (error) {
+      if (error instanceof QuestionBankError) {
+        throw error;
+      }
+      throw new QuestionBankError(`Unable to initialize SQLite question bank: ${error.message}`, 500);
     }
   }
 
-  async readFromDisk() {
-    try {
-      const contents = await fs.readFile(this.filePath, 'utf8');
-      const parsed = JSON.parse(contents);
+  migrateInitialData() {
+    let questions;
+    if (fs.existsSync(this.legacyJsonPath)) {
+      let parsed;
+      try {
+        parsed = JSON.parse(fs.readFileSync(this.legacyJsonPath, 'utf8'));
+      } catch (error) {
+        throw new QuestionBankError(`Unable to migrate question bank JSON: ${error.message}`, 500);
+      }
       if (!Array.isArray(parsed)) {
-        throw new Error('Question bank file must contain an array.');
+        throw new QuestionBankError('Unable to migrate question bank JSON: the file must contain an array.', 500);
       }
-      this.questions = parsed.map((item) => {
-        const question = validateQuestion(item);
-        if (typeof item.id !== 'string' || item.id.length > 100) {
-          throw new Error('Question bank item has an invalid ID.');
+      questions = parsed.map((item) => {
+        const validated = validateQuestion(item);
+        if (typeof item.id !== 'string' || item.id.length === 0 || item.id.length > 100) {
+          throw new QuestionBankError('Unable to migrate question bank JSON: an item has an invalid ID.', 500);
         }
-        return { ...question, id: item.id, createdAt: item.createdAt || '', updatedAt: item.updatedAt || '' };
+        return {
+          ...validated,
+          id: item.id,
+          createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
+          updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+        };
       });
-      const newFocuses = ['playwright', 'oop'];
-      const existingQuestions = new Set(
-        this.questions
-          .filter((item) => newFocuses.includes(item.role))
-          .map((item) => `${item.role}:${item.question}`),
-      );
+    } else {
       const timestamp = new Date().toISOString();
-      const additions = seedQuestions
-        .filter((item) => newFocuses.includes(item.role) && !existingQuestions.has(`${item.role}:${item.question}`))
-        .map((item) => ({
-          ...item,
-          id: randomUUID(),
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        }));
-      if (additions.length > 0) {
-        this.questions.push(...additions);
-        await this.writeToDisk(this.questions);
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') {
-        throw new QuestionBankError(`Unable to load question bank: ${error.message}`, 500);
-      }
-      const timestamp = new Date().toISOString();
-      this.questions = seedQuestions.map((item) => ({
+      questions = seedQuestions.map((item) => ({
         ...item,
         id: randomUUID(),
         createdAt: timestamp,
         updatedAt: timestamp,
       }));
-      await this.writeToDisk(this.questions);
     }
-    return this.questions;
+
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      questions.forEach((question) => this.insertQuestion(question));
+      this.database.prepare(
+        'INSERT INTO question_bank_meta (key, value) VALUES (?, ?)',
+      ).run('initialized', 'true');
+      this.database.exec('COMMIT');
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
   }
 
-  async writeToDisk(questions) {
-    const directory = path.dirname(this.filePath);
-    await fs.mkdir(directory, { recursive: true });
-    const temporaryPath = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`;
-    try {
-      await fs.writeFile(temporaryPath, `${JSON.stringify(questions, null, 2)}\n`, 'utf8');
-      await fs.rename(temporaryPath, this.filePath);
-    } catch (error) {
-      await fs.rm(temporaryPath, { force: true });
-      throw new QuestionBankError(`Unable to save question bank: ${error.message}`, 500);
+  addMissingFocusSeeds() {
+    const existing = this.database.prepare(
+      'SELECT role, question FROM questions WHERE role IN (?, ?)',
+    ).all(...migratedFocuses);
+    const existingQuestions = new Set(existing.map((item) => `${item.role}:${item.question}`));
+    const timestamp = new Date().toISOString();
+    const additions = seedQuestions.filter((item) => (
+      migratedFocuses.includes(item.role)
+      && !existingQuestions.has(`${item.role}:${item.question}`)
+    ));
+
+    if (!additions.length) {
+      return;
     }
+
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      additions.forEach((item) => this.insertQuestion({
+        ...item,
+        id: randomUUID(),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }));
+      this.database.exec('COMMIT');
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  insertQuestion(question) {
+    this.database.prepare(`
+      INSERT INTO questions (
+        id, role, difficulty, answer_length, topic, question, sample_answer, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      question.id,
+      question.role,
+      question.difficulty,
+      question.answerLength,
+      question.topic,
+      question.question,
+      question.sampleAnswer,
+      question.createdAt,
+      question.updatedAt,
+    );
+  }
+
+  readQuestions() {
+    return this.database.prepare('SELECT * FROM questions ORDER BY rowid').all().map(questionFromRow);
   }
 
   async list() {
-    const questions = await this.load();
-    return questions.map((item) => ({ ...item }));
+    await this.load();
+    return this.readQuestions();
   }
 
   async create(input) {
-    return this.mutate(async (questions) => {
-      const now = new Date().toISOString();
-      const record = { ...validateQuestion(input), id: randomUUID(), createdAt: now, updatedAt: now };
-      questions.push(record);
-      return { next: questions, result: { ...record } };
-    });
+    await this.load();
+    const now = new Date().toISOString();
+    const record = { ...validateQuestion(input), id: randomUUID(), createdAt: now, updatedAt: now };
+    this.insertQuestion(record);
+    return { ...record };
   }
 
   async update(id, input) {
-    return this.mutate(async (questions) => {
-      const index = questions.findIndex((question) => question.id === id);
-      if (index === -1) {
-        throw new QuestionBankError('Question not found.', 404);
-      }
-      const current = questions[index];
-      const updated = {
-        ...validateQuestion(input),
-        id,
-        createdAt: current.createdAt,
-        updatedAt: new Date().toISOString(),
-      };
-      const next = [...questions];
-      next[index] = updated;
-      return { next, result: { ...updated } };
-    });
+    await this.load();
+    const currentRow = this.database.prepare('SELECT * FROM questions WHERE id = ?').get(id);
+    if (!currentRow) {
+      throw new QuestionBankError('Question not found.', 404);
+    }
+    const updated = {
+      ...validateQuestion(input),
+      id,
+      createdAt: currentRow.created_at,
+      updatedAt: new Date().toISOString(),
+    };
+    this.database.prepare(`
+      UPDATE questions
+      SET role = ?, difficulty = ?, answer_length = ?, topic = ?, question = ?,
+          sample_answer = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      updated.role,
+      updated.difficulty,
+      updated.answerLength,
+      updated.topic,
+      updated.question,
+      updated.sampleAnswer,
+      updated.updatedAt,
+      id,
+    );
+    return { ...updated };
   }
 
   async delete(id) {
-    return this.mutate(async (questions) => {
-      const next = questions.filter((question) => question.id !== id);
-      if (next.length === questions.length) {
-        throw new QuestionBankError('Question not found.', 404);
-      }
-      return { next, result: { deleted: true } };
-    });
+    await this.load();
+    const result = this.database.prepare('DELETE FROM questions WHERE id = ?').run(id);
+    if (result.changes === 0) {
+      throw new QuestionBankError('Question not found.', 404);
+    }
+    return { deleted: true };
   }
 
-  async mutate(operation) {
-    const result = this.mutationQueue.then(async () => {
-      const current = await this.load();
-      const { next, result: operationResult } = await operation(current.map((item) => ({ ...item })));
-      await this.writeToDisk(next);
-      this.questions = next;
-      return operationResult;
-    });
-    this.mutationQueue = result.then(() => undefined, () => undefined);
-    return result;
+  close() {
+    this.database.close();
   }
 }
 

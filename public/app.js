@@ -1,10 +1,21 @@
 (function () {
   const homeView = document.getElementById('home-view');
+  const adminLoginView = document.getElementById('admin-login-view');
   const candidateView = document.getElementById('candidate-view');
   const adminView = document.getElementById('admin-view');
   const setupView = document.getElementById('setup-view');
   const interviewView = document.getElementById('interview-view');
   const resultsView = document.getElementById('results-view');
+  const routeByView = new Map([
+    [homeView, '/'],
+    [candidateView, '/candidate'],
+    [adminLoginView, '/admin/login'],
+    [adminView, '/admin/questions'],
+    [setupView, '/interview/setup'],
+    [interviewView, '/interview/session'],
+    [resultsView, '/interview/results'],
+  ]);
+  const viewByRoute = new Map(Array.from(routeByView, ([view, route]) => [route, view]));
   const form = document.getElementById('setup-form');
   const startButton = form.querySelector('button[type="submit"]');
   const voiceSupportNote = document.getElementById('voice-support-note');
@@ -20,6 +31,7 @@
   const endSessionButton = document.getElementById('leave-interview');
   const newInterviewButton = document.getElementById('new-interview');
   const bankForm = document.getElementById('bank-form');
+  const adminLoginForm = document.getElementById('admin-login-form');
   const recognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceSupported = Boolean(
     recognitionConstructor
@@ -47,7 +59,6 @@
   let isStarting = false;
   let isEvaluating = false;
   let isFinishing = false;
-  let selectedDemoRole = '';
   let bankQuestions = [];
   let bankLoading = false;
   let interviewerVoice = null;
@@ -65,10 +76,12 @@
     event.preventDefault();
     startInterview();
   });
-  document.getElementById('candidate-login').addEventListener('click', () => enterWorkspace('candidate'));
-  document.getElementById('admin-login').addEventListener('click', () => enterWorkspace('admin'));
+  document.getElementById('candidate-login').addEventListener('click', enterWorkspace);
+  document.getElementById('admin-login').addEventListener('click', () => openAdminWorkspace());
   document.getElementById('candidate-home').addEventListener('click', returnToRoleSelection);
-  document.getElementById('admin-home').addEventListener('click', returnToRoleSelection);
+  document.getElementById('admin-home').addEventListener('click', logoutAdmin);
+  document.getElementById('cancel-admin-login').addEventListener('click', returnToRoleSelection);
+  adminLoginForm.addEventListener('submit', loginAdmin);
   document.getElementById('setup-home').addEventListener('click', () => showView(candidateView));
   document.getElementById('open-interview-setup').addEventListener('click', () => {
     updateSessionFormatSummary();
@@ -95,14 +108,23 @@
   endSessionButton.addEventListener('click', finishInterview);
   newInterviewButton.addEventListener('click', () => showView(setupView));
   micToggle.addEventListener('click', toggleMicrophone);
+  document.querySelectorAll('[data-app-route]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToRoute(new URL(link.href).pathname);
+    });
+  });
+  window.addEventListener('popstate', renderRouteFromLocation);
 
   refreshModelStatus();
+  renderRouteFromLocation();
 
   async function requestJson(url, options) {
     let response;
     try {
       response = await fetch(url, {
         ...options,
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           ...(options && options.headers),
@@ -124,19 +146,74 @@
     return data;
   }
 
-  function enterWorkspace(role) {
-    selectedDemoRole = role;
-    document.getElementById('role-indicator').textContent = `${role === 'admin' ? 'Admin' : 'Candidate'} · local demo`;
-    if (role === 'admin') {
-      showView(adminView);
-      loadQuestionBank();
-    } else {
-      showView(candidateView);
+  function enterWorkspace() {
+    document.getElementById('role-indicator').textContent = 'Candidate · local practice';
+    showView(candidateView);
+  }
+
+  async function openAdminWorkspace(replaceHistory) {
+    showView(adminLoginView, replaceHistory ? { replace: true } : undefined);
+    const status = document.getElementById('admin-auth-status');
+    status.textContent = 'Checking admin sign-in…';
+    try {
+      const session = await requestJson('/api/admin/session');
+      if (!window.location.pathname.startsWith('/admin/')) {
+        return;
+      }
+      if (session.authenticated) {
+        showAdminWorkspace(replaceHistory);
+        return;
+      }
+      status.textContent = 'Sign in with the local admin credentials.';
+    } catch (error) {
+      if (window.location.pathname.startsWith('/admin/')) {
+        status.textContent = error.message;
+      }
+    }
+  }
+
+  async function loginAdmin(event) {
+    event.preventDefault();
+    const submitButton = document.getElementById('submit-admin-login');
+    const status = document.getElementById('admin-auth-status');
+    submitButton.disabled = true;
+    status.textContent = 'Signing in…';
+    try {
+      await requestJson('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: document.getElementById('admin-username').value,
+          password: document.getElementById('admin-password').value,
+        }),
+      });
+      adminLoginForm.reset();
+      document.getElementById('admin-username').value = 'admin';
+      showAdminWorkspace();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submitButton.disabled = false;
+    }
+  }
+
+  function showAdminWorkspace(replaceHistory) {
+    document.getElementById('role-indicator').textContent = 'Admin · signed in';
+    showView(adminView, replaceHistory ? { replace: true } : undefined);
+    loadQuestionBank();
+  }
+
+  async function logoutAdmin() {
+    try {
+      await requestJson('/api/admin/logout', { method: 'POST', body: '{}' });
+      returnToRoleSelection();
+    } catch (error) {
+      document.getElementById('admin-bank-status').textContent = `Could not sign out: ${error.message}`;
     }
   }
 
   function returnToRoleSelection() {
-    selectedDemoRole = '';
+    adminLoginForm.reset();
+    document.getElementById('admin-username').value = 'admin';
     document.getElementById('role-indicator').textContent = 'Local practice demo';
     showView(homeView);
   }
@@ -164,7 +241,7 @@
 
   function createTag(label, className) {
     const tag = document.createElement('span');
-    tag.className = `bank-tag ${className}`;
+    tag.className = `bank-tag badge ${className}`;
     tag.textContent = label;
     return tag;
   }
@@ -181,7 +258,7 @@
       : `${bankQuestions.length} questions in the local bank`;
     bankQuestions.forEach((question) => {
       const card = document.createElement('article');
-      card.className = 'admin-bank-item';
+      card.className = 'admin-bank-item card';
       const content = document.createElement('div');
       const tags = document.createElement('div');
       tags.className = 'bank-tags';
@@ -201,12 +278,12 @@
       actions.className = 'admin-item-actions';
       const edit = document.createElement('button');
       edit.type = 'button';
-      edit.className = 'button button-quiet';
+      edit.className = 'button button-quiet btn';
       edit.textContent = 'Edit';
       edit.addEventListener('click', () => editBankQuestion(question));
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.className = 'button button-quiet delete-question';
+      remove.className = 'button button-quiet delete-question btn';
       remove.textContent = 'Delete';
       remove.addEventListener('click', () => deleteBankQuestion(question));
       actions.append(edit, remove);
@@ -255,7 +332,6 @@
     try {
       const data = await requestJson(id ? `/api/question-bank/${encodeURIComponent(id)}` : '/api/question-bank', {
         method: id ? 'PUT' : 'POST',
-        headers: { 'X-Demo-Role': selectedDemoRole },
         body: JSON.stringify(question),
       });
       if (id) {
@@ -281,7 +357,6 @@
     try {
       await requestJson(`/api/question-bank/${encodeURIComponent(question.id)}`, {
         method: 'DELETE',
-        headers: { 'X-Demo-Role': selectedDemoRole },
       });
       bankQuestions = bankQuestions.filter((item) => item.id !== question.id);
       renderAdminBank();
@@ -369,11 +444,54 @@
     }
   }
 
-  function showView(activeView) {
-    [homeView, candidateView, adminView, setupView, interviewView, resultsView].forEach((view) => {
+  function showView(activeView, options) {
+    [homeView, adminLoginView, candidateView, adminView, setupView, interviewView, resultsView].forEach((view) => {
       view.classList.toggle('hidden', view !== activeView);
     });
+    const route = routeByView.get(activeView);
+    if (route && window.location.pathname !== route) {
+      if (options && options.replace) {
+        window.history.replaceState({}, '', route);
+      } else {
+        window.history.pushState({}, '', route);
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function navigateToRoute(route) {
+    if (route === '/admin/login' || route === '/admin/questions') {
+      openAdminWorkspace();
+      return;
+    }
+    const targetView = viewByRoute.get(route) || homeView;
+    if ((targetView === interviewView || targetView === resultsView) && !session) {
+      showView(candidateView);
+      return;
+    }
+    showView(targetView);
+    if (targetView === setupView) {
+      updateSessionFormatSummary();
+      refreshModelStatus();
+    }
+  }
+
+  function renderRouteFromLocation() {
+    const route = window.location.pathname;
+    if (route === '/admin/login' || route === '/admin/questions') {
+      openAdminWorkspace(true);
+      return;
+    }
+    const targetView = viewByRoute.get(route) || homeView;
+    if ((targetView === interviewView || targetView === resultsView) && !session) {
+      showView(candidateView, { replace: true });
+      return;
+    }
+    showView(targetView, { replace: true });
+    if (targetView === setupView) {
+      updateSessionFormatSummary();
+      refreshModelStatus();
+    }
   }
 
   function renderQuestion() {

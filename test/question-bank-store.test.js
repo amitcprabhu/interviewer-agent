@@ -7,9 +7,11 @@ const { QuestionBankStore } = require('../src/question-bank-store');
 
 async function withTemporaryStore(callback) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'job-agent-question-bank-'));
+  const store = new QuestionBankStore(path.join(directory, 'question-bank.sqlite'));
   try {
-    await callback(new QuestionBankStore(path.join(directory, 'question-bank.json')));
+    await callback(store);
   } finally {
+    store.close();
     await fs.rm(directory, { recursive: true, force: true });
   }
 }
@@ -47,7 +49,7 @@ test('seeds a useful bank that covers all difficulty and answer-length filters',
 
 test('adds missing Playwright and OOP defaults to an existing bank without replacing saved questions', async () => {
   await withTemporaryStore(async (store) => {
-    await fs.writeFile(store.filePath, JSON.stringify([{
+    await fs.writeFile(store.legacyJsonPath, JSON.stringify([{
       ...question(),
       id: 'existing-question',
       createdAt: '2025-01-01T00:00:00.000Z',
@@ -60,9 +62,11 @@ test('adds missing Playwright and OOP defaults to an existing bank without repla
     assert.equal(questions.filter((item) => item.role === 'playwright').length, 12);
     assert.equal(questions.filter((item) => item.role === 'oop').length, 27);
 
-    const reloaded = await new QuestionBankStore(store.filePath).list();
+    const reloadedStore = new QuestionBankStore(store.databasePath);
+    const reloaded = await reloadedStore.list();
     assert.equal(reloaded.filter((item) => item.role === 'playwright').length, 12);
     assert.equal(reloaded.filter((item) => item.role === 'oop').length, 27);
+    reloadedStore.close();
   });
 });
 
@@ -79,8 +83,9 @@ test('creates, edits, deletes, and persists question-bank entries', async () => 
     assert.equal(updated.difficulty, 'moderate');
     assert.equal(updated.answerLength, 'long');
 
-    const reloaded = new QuestionBankStore(store.filePath);
+    const reloaded = new QuestionBankStore(store.databasePath);
     assert.ok((await reloaded.list()).some((item) => item.id === created.id && item.question === updated.question));
+    reloaded.close();
 
     await store.delete(created.id);
     assert.ok(!(await store.list()).some((item) => item.id === created.id));

@@ -6,7 +6,7 @@ This repository contains browser-based job-search tools and a voice-based techni
 
 ### Capabilities
 
-- Candidate and Admin demo workspaces.
+- Candidate workspace and password-protected Admin workspace.
 - Admin can browse and manage questions and sample answers across technical focuses.
 - Includes a Basic OOP focus with 27 foundational questions.
 - Candidates can start voice interviews without seeing the question bank.
@@ -16,10 +16,10 @@ This repository contains browser-based job-search tools and a voice-based techni
 
 ```mermaid
 flowchart TD
-    Browser["Browser UI<br/>HTML, CSS, JavaScript"]
+    Browser["Browser UI<br/>HTML, CSS, JavaScript, Bootstrap"]
     Voice["Browser speech APIs<br/>speech synthesis and recognition"]
-    Server["Node.js HTTP server<br/>127.0.0.1:4173"]
-    Bank["Local question bank<br/>data/question-bank.json"]
+    Server["Node.js HTTP server<br/>API and UI modules"]
+    Bank["SQLite question bank<br/>data/question-bank.sqlite"]
     Ollama["Ollama API<br/>127.0.0.1:11434"]
     Model["Local LLM<br/>qwen3:4b by default"]
 
@@ -31,19 +31,21 @@ flowchart TD
     Ollama --> Model
 ```
 
-The browser renders the application, speaks interviewer prompts, and transcribes spoken answers. The Node.js server serves the UI, validates requests, manages question-bank persistence, and calls Ollama for question generation, answer evaluation, and report generation. If no saved bank exists, it is initialized from `src/question-bank-seed.js`.
+The browser renders the application with locally served Bootstrap assets, speaks interviewer prompts, and transcribes spoken answers. The Node.js server separates API handling from static UI serving, manages question-bank persistence in SQLite, and calls Ollama for question generation, answer evaluation, and report generation. When no SQLite database or legacy JSON bank exists, the bank is initialized from `src/question-bank-seed.js`.
 
 Key implementation files:
 
-- `public/index.html`, `public/app.js`, `public/styles.css` — interface and browser-side interview flow.
-- `src/interviewer-server.js` — HTTP server and API routes.
+- `public/index.html`, `public/app.js`, `public/styles.css` — interface, Bootstrap components, browser history routes, and interview flow.
+- `src/interviewer-server.js` — HTTP server orchestration.
+- `src/api/interviewer-api.js` — API routes and request validation.
+- `src/web/static-server.js` — static assets, SPA routes, and local Bootstrap assets.
 - `src/interviewer-model.js` — Ollama integration, prompts, and model-response validation.
-- `src/question-bank-store.js` — question validation and JSON persistence.
+- `src/question-bank-store.js` — question validation, SQLite persistence, and one-time JSON migration.
 - `src/question-bank-seed.js` — initial question and sample-answer data.
 
 ### Run the interviewer
 
-Prerequisites: Node.js and Ollama installed on this computer.
+Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`) and Ollama installed on this computer.
 
 1. Install project dependencies:
 
@@ -58,13 +60,16 @@ Prerequisites: Node.js and Ollama installed on this computer.
    ```
 
 3. Ensure Ollama is running. The application expects its API at `http://127.0.0.1:11434`.
-4. Start the interviewer:
+4. On the first startup only, configure the Admin password in the shell. The username is `admin`. The password is salted and hashed into the `admin_credentials` table in `data/question-bank.sqlite`; it is never stored as plaintext. Subsequent startups can run without `ADMIN_PASSWORD`:
 
    ```powershell
+   $env:ADMIN_PASSWORD = "choose-a-local-password"
    npm.cmd run interviewer
    ```
 
 5. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in a supported browser, such as current Chrome or Edge.
+
+The browser interface supports direct routes for `/candidate`, `/admin/login`, `/admin/questions`, `/interview/setup`, `/interview/session`, and `/interview/results`. Interview-session and results routes redirect to the candidate workspace if the in-memory session is unavailable.
 
 To select another model that is already installed in Ollama, set the environment variable before starting the server:
 
@@ -75,4 +80,4 @@ npm.cmd run interviewer
 
 The browser requires speech synthesis and microphone speech recognition. Spoken prompts use an available browser voice; voice quality varies by device. The application does not persist interview transcripts; recognized text is sent to the local Ollama service for evaluation. Depending on the browser, microphone audio may be processed by its speech-recognition provider.
 
-The Candidate/Admin selector is for demonstration only and is not authentication. Anyone with access to the application can select Admin. Question-bank changes are stored locally in the ignored `data/question-bank.json` file. The server binds to loopback for local use; do not expose this demo to the internet.
+Admin sessions use an HTTP-only, same-site cookie and expire after eight hours. If no Admin credential has been initialized yet, set `ADMIN_PASSWORD` once before starting the app; after that, the hash in SQLite is used. The SQLite database is stored in the ignored `data/question-bank.sqlite` file. On first startup, an existing `data/question-bank.json` is imported once; otherwise, the seeded questions initialize the database. Bootstrap is installed as a local dependency, so the interface does not load it from a third-party CDN. The server binds to loopback for local use; do not expose this demo to the internet or use a weak password outside local testing.
