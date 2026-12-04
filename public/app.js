@@ -34,6 +34,7 @@
     backend: 'BACKEND & API ENGINEERING',
     'system-design': 'SYSTEM DESIGN',
     playwright: 'PLAYWRIGHT AUTOMATION TESTING',
+    oop: 'BASIC OOP',
   };
 
   let session;
@@ -75,9 +76,10 @@
     showView(setupView);
     refreshModelStatus();
   });
-  ['difficulty', 'answer-length'].forEach((id) => {
+  ['difficulty', 'answer-length', 'question-count'].forEach((id) => {
     document.getElementById(id).addEventListener('change', updateSessionFormatSummary);
   });
+  document.getElementById('question-count').addEventListener('input', updateSessionFormatSummary);
   bankForm.addEventListener('submit', saveBankQuestion);
   document.getElementById('cancel-bank-edit').addEventListener('click', resetBankForm);
   document.getElementById('open-bank-form').addEventListener('click', () => {
@@ -292,6 +294,11 @@
   function updateSessionFormatSummary() {
     const difficulty = document.getElementById('difficulty').value;
     const answerLength = document.getElementById('answer-length').value;
+    const questionCount = Number(document.getElementById('question-count').value);
+    const questionCountSummary = document.getElementById('session-question-count');
+    questionCountSummary.textContent = Number.isInteger(questionCount) && questionCount >= 1 && questionCount <= 15
+      ? `${questionCount} model-generated question${questionCount === 1 ? '' : 's'}`
+      : 'Choose between 1 and 15 questions';
     document.getElementById('session-format-summary').textContent = `${capitalize(difficulty)} · ${answerLength}-answer practice`;
   }
 
@@ -326,21 +333,23 @@
     const experience = document.getElementById('experience').value;
     const difficulty = document.getElementById('difficulty').value;
     const answerLength = document.getElementById('answer-length').value;
+    const questionCount = Number(document.getElementById('question-count').value);
     let generationSucceeded = false;
 
     try {
       const generated = await requestJson('/api/interview/start', {
         method: 'POST',
-        body: JSON.stringify({ role, experience, difficulty, answerLength }),
+        body: JSON.stringify({ role, experience, difficulty, answerLength, questionCount }),
       });
-      if (!Array.isArray(generated.questions) || generated.questions.length !== 5) {
-        throw new Error('The local model did not return five interview questions. Please try again.');
+      if (!Array.isArray(generated.questions) || generated.questions.length !== questionCount) {
+        throw new Error(`The local model did not return ${questionCount} interview questions. Please try again.`);
       }
       session = {
         role,
         experience,
         difficulty,
         answerLength,
+        questionCount,
         questions: generated.questions,
         answers: [],
         model: generated.model || modelName,

@@ -1,6 +1,8 @@
 const OLLAMA_ORIGIN = 'http://127.0.0.1:11434';
 const MODEL_NAME = process.env.OLLAMA_MODEL || 'qwen3:4b';
 const REQUEST_TIMEOUT_MS = 120000;
+const MIN_QUESTION_COUNT = 1;
+const MAX_QUESTION_COUNT = 15;
 
 const roleLabels = {
   java: 'Java engineering',
@@ -9,6 +11,11 @@ const roleLabels = {
   backend: 'backend and API engineering',
   'system-design': 'system design',
   playwright: 'Playwright browser automation with the Playwright Test framework',
+  oop: 'basic object-oriented programming (OOP) concepts',
+};
+
+const roleGuidance = {
+  oop: 'For the Basic OOP focus, ask only language-agnostic questions about foundational object-oriented concepts such as classes and objects, encapsulation, abstraction, inheritance, polymorphism, constructors, access control, interfaces, composition, methods, state, and behavior. Do not ask about Python, Java, or any other programming language, syntax, libraries, frameworks, or language-specific features.',
 };
 
 const experienceLabels = {
@@ -28,33 +35,35 @@ const answerLengthLabels = {
   long: 'long-answer practice: expect a structured explanation with reasoning, a concrete example or steps, and relevant trade-offs',
 };
 
-const questionSchema = {
-  type: 'object',
-  properties: {
-    questions: {
-      type: 'array',
-      minItems: 5,
-      maxItems: 5,
-      items: {
-        type: 'object',
-        properties: {
-          prompt: { type: 'string', maxLength: 400 },
-          focus: { type: 'string', maxLength: 180 },
-          rubric: {
-            type: 'array',
-            minItems: 3,
-            maxItems: 6,
-            items: { type: 'string', maxLength: 240 },
+function createQuestionSchema(questionCount) {
+  return {
+    type: 'object',
+    properties: {
+      questions: {
+        type: 'array',
+        minItems: questionCount,
+        maxItems: questionCount,
+        items: {
+          type: 'object',
+          properties: {
+            prompt: { type: 'string', maxLength: 400 },
+            focus: { type: 'string', maxLength: 180 },
+            rubric: {
+              type: 'array',
+              minItems: 3,
+              maxItems: 6,
+              items: { type: 'string', maxLength: 240 },
+            },
           },
+          required: ['prompt', 'focus', 'rubric'],
+          additionalProperties: false,
         },
-        required: ['prompt', 'focus', 'rubric'],
-        additionalProperties: false,
       },
     },
-  },
-  required: ['questions'],
-  additionalProperties: false,
-};
+    required: ['questions'],
+    additionalProperties: false,
+  };
+}
 
 const evaluationSchema = {
   type: 'object',
@@ -113,9 +122,12 @@ function requireTextList(value, field, minimum, maximum, maxLength) {
   return value.map((item) => requireText(item, field, maxLength));
 }
 
-function validateQuestions(payload) {
-  if (!isRecord(payload) || !Array.isArray(payload.questions) || payload.questions.length !== 5) {
-    throw new InterviewModelError('The local model did not return five valid questions. Please try again.', 502);
+function validateQuestions(payload, role, questionCount = 5) {
+  if (!Number.isInteger(questionCount) || questionCount < MIN_QUESTION_COUNT || questionCount > MAX_QUESTION_COUNT) {
+    throw new InterviewModelError(`Choose between ${MIN_QUESTION_COUNT} and ${MAX_QUESTION_COUNT} questions.`, 400);
+  }
+  if (!isRecord(payload) || !Array.isArray(payload.questions) || payload.questions.length !== questionCount) {
+    throw new InterviewModelError(`The local model did not return ${questionCount} valid questions. Please try again.`, 502);
   }
 
   const questions = payload.questions.map((question) => {
@@ -131,6 +143,17 @@ function validateQuestions(payload) {
 
   if (new Set(questions.map((question) => question.prompt.toLowerCase())).size !== questions.length) {
     throw new InterviewModelError('The local model returned duplicate questions. Please try again.', 502);
+  }
+  if (role === 'oop') {
+    const languageSpecificTerms = /\b(python|java|javascript|typescript|c\+\+|c#|ruby|php|kotlin|swift|go|rust)\b/i;
+    const objectOrientedConcepts = /\b(class(?:es)?|object(?:s)?|encapsulation|abstraction|inheritance|polymorphism|constructor(?:s)?|access control|interface(?:s)?|composition|method(?:s)?|state|behavior|overload(?:ing)?|overrid(?:e|ing))\b/i;
+    const isBasicOopQuestion = questions.every((question) => {
+      const text = `${question.prompt} ${question.focus}`;
+      return !languageSpecificTerms.test(text) && objectOrientedConcepts.test(text);
+    });
+    if (!isBasicOopQuestion) {
+      throw new InterviewModelError('The local model returned questions outside the language-agnostic Basic OOP focus. Please try again.', 502);
+    }
   }
   return questions;
 }
@@ -246,12 +269,15 @@ async function requestStructured(messages, schema) {
   }
 }
 
-async function generateQuestions(role, experience, difficulty, answerLength) {
+async function generateQuestions(role, experience, difficulty, answerLength, questionCount) {
   if (!hasKey(roleLabels, role)
       || !hasKey(experienceLabels, experience)
       || !hasKey(difficultyLabels, difficulty)
-      || !hasKey(answerLengthLabels, answerLength)) {
-    throw new InterviewModelError('Choose a supported focus, experience level, difficulty, and answer length.', 400);
+      || !hasKey(answerLengthLabels, answerLength)
+      || !Number.isInteger(questionCount)
+      || questionCount < MIN_QUESTION_COUNT
+      || questionCount > MAX_QUESTION_COUNT) {
+    throw new InterviewModelError(`Choose a supported focus, experience level, difficulty, answer length, and a question count from ${MIN_QUESTION_COUNT} to ${MAX_QUESTION_COUNT}.`, 400);
   }
   const roleLabel = roleLabels[role];
   const experienceLabel = experienceLabels[experience];
@@ -259,7 +285,7 @@ async function generateQuestions(role, experience, difficulty, answerLength) {
   const payload = await requestStructured([
     {
       role: 'system',
-      content: `You are a fair, experienced technical interviewer. Generate exactly five distinct, practical interview questions directly relevant to the requested role and calibrated to the experience level and difficulty. Use a sensible progression within the chosen difficulty, not a mixture of difficulty levels. ${difficultyLabels[difficulty]}. ${answerLengthLabels[answerLength]}. For short answers, each question must be focused enough for a concise response; do not require multiple unrelated topics. For long answers, allow the candidate to explain an approach and trade-offs. Early-career questions should focus on fundamentals and common implementation tasks; mid-level questions on practical design, debugging, and trade-offs; senior questions on architecture, reliability, scale, and technical decisions. Phrase questions in a clear, natural interviewer voice that sounds comfortable when spoken aloud; avoid stiff wording and filler. For each, provide a short focus and 3 to 6 concise, observable rubric points. Avoid trivia, personal or protected-characteristic questions, and questions unrelated to the role. Return only the required JSON.`,
+      content: `You are a fair, experienced technical interviewer. Generate exactly ${questionCount} distinct, practical interview questions directly relevant to the requested role and calibrated to the experience level and difficulty. Use a sensible progression within the chosen difficulty, not a mixture of difficulty levels. ${roleGuidance[role] || ''} ${difficultyLabels[difficulty]}. ${answerLengthLabels[answerLength]}. For short answers, each question must be focused enough for a concise response; do not require multiple unrelated topics. For long answers, allow the candidate to explain an approach and trade-offs. Early-career questions should focus on fundamentals and common implementation tasks; mid-level questions on practical design, debugging, and trade-offs; senior questions on architecture, reliability, scale, and technical decisions. Phrase questions in a clear, natural interviewer voice that sounds comfortable when spoken aloud; avoid stiff wording and filler. For each, provide a short focus and 3 to 6 concise, observable rubric points. Avoid trivia, personal or protected-characteristic questions, and questions unrelated to the role. Return only the required JSON.`,
     },
     {
       role: 'user',
@@ -268,14 +294,16 @@ async function generateQuestions(role, experience, difficulty, answerLength) {
         experience: experienceLabel,
         difficulty,
         answerLength,
+        questionCount,
       }),
     },
-  ], questionSchema);
+  ], createQuestionSchema(questionCount));
   return {
-    questions: validateQuestions(payload).map((question) => ({ ...question, difficulty, answerLength })),
+    questions: validateQuestions(payload, role, questionCount).map((question) => ({ ...question, difficulty, answerLength })),
     model: MODEL_NAME,
     difficulty,
     answerLength,
+    questionCount,
   };
 }
 
@@ -310,6 +338,8 @@ async function generateReport(input) {
 module.exports = {
   InterviewModelError,
   MODEL_NAME,
+  MIN_QUESTION_COUNT,
+  MAX_QUESTION_COUNT,
   experienceLabels,
   generateQuestions,
   evaluateAnswer,

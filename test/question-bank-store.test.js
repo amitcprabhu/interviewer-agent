@@ -39,10 +39,13 @@ test('seeds a useful bank that covers all difficulty and answer-length filters',
     const playwrightQuestions = questions.filter((item) => item.role === 'playwright');
     assert.equal(playwrightQuestions.length, 12);
     assert.ok(playwrightQuestions.every((item) => /playwright/i.test(`${item.topic} ${item.question} ${item.sampleAnswer}`)));
+    const oopQuestions = questions.filter((item) => item.role === 'oop');
+    assert.equal(oopQuestions.length, 27);
+    assert.ok(oopQuestions.every((item) => item.difficulty === 'easy'));
   });
 });
 
-test('adds missing Playwright defaults to an existing question bank without replacing saved questions', async () => {
+test('adds missing Playwright and OOP defaults to an existing bank without replacing saved questions', async () => {
   await withTemporaryStore(async (store) => {
     await fs.writeFile(store.filePath, JSON.stringify([{
       ...question(),
@@ -52,12 +55,14 @@ test('adds missing Playwright defaults to an existing question bank without repl
     }]), 'utf8');
 
     const questions = await store.list();
-    assert.equal(questions.length, 13);
+    assert.equal(questions.length, 40);
     assert.ok(questions.some((item) => item.id === 'existing-question'));
     assert.equal(questions.filter((item) => item.role === 'playwright').length, 12);
+    assert.equal(questions.filter((item) => item.role === 'oop').length, 27);
 
     const reloaded = await new QuestionBankStore(store.filePath).list();
     assert.equal(reloaded.filter((item) => item.role === 'playwright').length, 12);
+    assert.equal(reloaded.filter((item) => item.role === 'oop').length, 27);
   });
 });
 

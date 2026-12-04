@@ -1,6 +1,6 @@
 # AI Interview Assistant
 
-This repository contains two local tools: a browser-driven Naukri job-search helper and a voice-based technical interview practice application. The interview application uses a locally hosted Ollama model to generate questions, assess spoken answers, and produce a final report.
+This repository contains browser-based job-search tools and a voice-based technical interview practice application. The interview application uses a locally hosted Ollama model to generate questions, assess spoken answers, and produce a final report.
 
 ## AI interviewer
 
@@ -8,8 +8,9 @@ This repository contains two local tools: a browser-driven Naukri job-search hel
 
 - Candidate and Admin demo workspaces.
 - Admin can browse and manage questions and sample answers across technical focuses.
+- Includes a Basic OOP focus with 27 foundational questions.
 - Candidates can start voice interviews without seeing the question bank.
-- Voice-only interview sessions with five generated questions, per-question evaluation, and a final report.
+- Voice-only interview sessions with 1 to 15 generated questions, per-question evaluation, and a final report. The default is five questions.
 
 ### Architecture
 

@@ -1,8 +1,8 @@
 {
-  "name": "naukri-job-search-assistant",
+  "name": "interviewer-agent",
   "version": "1.0.0",
   "private": true,
-  "description": "Local Naukri job search and profile retrieval helper",
+  "description": "Local AI interview practice assistant with question-bank management",
   "scripts": {
     "search": "node src/search-jobs.js",
     "apply": "node src/apply-jobs.js",

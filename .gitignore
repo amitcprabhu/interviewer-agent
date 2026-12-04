@@ -5,3 +5,4 @@ data/documents/*
 data/search-results.json
 data/application-results.json
 data/question-bank.json
+start-interviewer.bat

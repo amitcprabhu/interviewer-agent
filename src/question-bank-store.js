@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const seedQuestions = require('./question-bank-seed');
 
-const roles = ['java', 'javascript', 'python', 'backend', 'system-design', 'playwright'];
+const roles = ['java', 'javascript', 'python', 'backend', 'system-design', 'playwright', 'oop'];
 const difficulties = ['easy', 'moderate', 'difficult'];
 const answerLengths = ['short', 'long'];
 
@@ -82,12 +82,15 @@ class QuestionBankStore {
         }
         return { ...question, id: item.id, createdAt: item.createdAt || '', updatedAt: item.updatedAt || '' };
       });
-      const existingPlaywrightQuestions = new Set(
-        this.questions.filter((item) => item.role === 'playwright').map((item) => item.question),
+      const newFocuses = ['playwright', 'oop'];
+      const existingQuestions = new Set(
+        this.questions
+          .filter((item) => newFocuses.includes(item.role))
+          .map((item) => `${item.role}:${item.question}`),
       );
       const timestamp = new Date().toISOString();
       const additions = seedQuestions
-        .filter((item) => item.role === 'playwright' && !existingPlaywrightQuestions.has(item.question))
+        .filter((item) => newFocuses.includes(item.role) && !existingQuestions.has(`${item.role}:${item.question}`))
         .map((item) => ({
           ...item,
           id: randomUUID(),

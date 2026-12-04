@@ -99,6 +99,7 @@
                   <option value="backend">Backend &amp; APIs</option>
                   <option value="system-design">System design</option>
                   <option value="playwright">Playwright automation testing</option>
+                  <option value="oop">Basic OOP</option>
                 </select><span aria-hidden="true">⌄</span>
               </div>
               <div class="admin-select-row">
@@ -171,6 +172,7 @@
                 <option value="backend">Backend &amp; APIs</option>
                 <option value="system-design">System design</option>
                 <option value="playwright">Playwright automation testing</option>
+                <option value="oop">Basic OOP</option>
               </select>
               <span aria-hidden="true">⌄</span>
             </div>
@@ -207,9 +209,12 @@
               </div>
             </div>
 
+            <label class="field-label" for="question-count">Number of questions</label>
+            <input class="text-field" id="question-count" name="question-count" type="number" min="1" max="15" value="5" required>
+
             <div class="session-summary">
               <span class="summary-icon" aria-hidden="true">✦</span>
-              <span><strong>5 model-generated questions</strong><br><span id="session-format-summary">Easy · short-answer practice</span></span>
+              <span><strong id="session-question-count">5 model-generated questions</strong><br><span id="session-format-summary">Easy · short-answer practice</span></span>
             </div>
             <button class="button button-primary button-full" type="submit">
               Start your interview <span aria-hidden="true">→</span>

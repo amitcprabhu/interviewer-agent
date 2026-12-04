@@ -8,6 +8,8 @@ const {
   generateQuestions,
   generateReport,
   getModelStatus,
+  MAX_QUESTION_COUNT,
+  MIN_QUESTION_COUNT,
   roleLabels,
 } = require('./interviewer-model');
 const {
@@ -178,10 +180,13 @@ async function handleApiRequest(request, response, pathname) {
     if (!hasKey(roleLabels, body.role)
         || !hasKey(experienceLabels, body.experience)
         || !['easy', 'moderate', 'difficult'].includes(body.difficulty)
-        || !['short', 'long'].includes(body.answerLength)) {
-      throw new RequestError('Choose a supported focus, experience level, difficulty, and answer length.', 400);
+        || !['short', 'long'].includes(body.answerLength)
+        || !Number.isInteger(body.questionCount)
+        || body.questionCount < MIN_QUESTION_COUNT
+        || body.questionCount > MAX_QUESTION_COUNT) {
+      throw new RequestError(`Choose a supported focus, experience level, difficulty, answer length, and a question count from ${MIN_QUESTION_COUNT} to ${MAX_QUESTION_COUNT}.`, 400);
     }
-    sendJson(response, 200, await generateQuestions(body.role, body.experience, body.difficulty, body.answerLength));
+    sendJson(response, 200, await generateQuestions(body.role, body.experience, body.difficulty, body.answerLength, body.questionCount));
     return;
   }
   if (pathname === '/api/interview/evaluate') {
