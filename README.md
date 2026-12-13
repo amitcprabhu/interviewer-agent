@@ -1,6 +1,6 @@
 # AI Interview Assistant
 
-This repository contains browser-based job-search tools and a voice-based technical interview practice application. The interview application uses a locally hosted Ollama model to generate questions, assess spoken answers, and produce a final report.
+This repository contains browser-based job-search tools and a voice-based technical interview practice application. The interviewer uses a local Ollama model through a FastAPI service, with LangChain structured outputs and LangGraph workflow routing for question generation, answer assessment, and final reports.
 
 ## AI interviewer
 
@@ -18,7 +18,8 @@ This repository contains browser-based job-search tools and a voice-based techni
 flowchart TD
     Browser["Browser UI<br/>HTML, CSS, JavaScript, Bootstrap"]
     Voice["Browser speech APIs<br/>speech synthesis and recognition"]
-    Server["Node.js HTTP server<br/>API and UI modules"]
+    Server["Node.js HTTP server<br/>UI, admin, question bank"]
+    AI["FastAPI AI service<br/>LangChain + LangGraph"]
     Bank["SQLite question bank<br/>data/question-bank.sqlite"]
     Ollama["Ollama API<br/>127.0.0.1:11434"]
     Model["Local LLM<br/>qwen3:4b by default"]
@@ -27,11 +28,12 @@ flowchart TD
     Browser -->|"Speak prompts and feedback"| Voice
     Voice -->|"Transcribed answer"| Browser
     Server -->|"Read and update"| Bank
-    Server -->|"Generate questions, evaluate answers,<br/>and create report"| Ollama
+    Server -->|"Question, evaluation, and report workflows"| AI
+    AI -->|"LangChain ChatOllama"| Ollama
     Ollama --> Model
 ```
 
-The browser renders the application with locally served Bootstrap assets, speaks interviewer prompts, and transcribes spoken answers. The Node.js server separates API handling from static UI serving, manages question-bank persistence in SQLite, and calls Ollama for question generation, answer evaluation, and report generation. When no SQLite database or legacy JSON bank exists, the bank is initialized from `src/question-bank-seed.js`.
+The browser renders the application with locally served Bootstrap assets, speaks interviewer prompts, and transcribes spoken answers. The Node.js server continues to handle the UI, API validation, admin auth, and SQLite question bank. It sends AI requests to the separate FastAPI service, which uses LangGraph to route requests to LangChain-powered question generation, answer evaluation, and report workflows. LangChain structured output and schema validation improve response consistency; answer quality still depends on the selected Ollama model. When no SQLite database or legacy JSON bank exists, the bank is initialized from `src/question-bank-seed.js`.
 
 Key implementation files:
 
@@ -39,13 +41,14 @@ Key implementation files:
 - `src/interviewer-server.js` — HTTP server orchestration.
 - `src/api/interviewer-api.js` — API routes and request validation.
 - `src/web/static-server.js` — static assets, SPA routes, and local Bootstrap assets.
-- `src/interviewer-model.js` — Ollama integration, prompts, and model-response validation.
+- `src/interviewer-model.js` — FastAPI client and model-response validation.
+- `ai_service/app.py` — FastAPI routes, LangChain model calls, structured output schemas, and LangGraph orchestration.
 - `src/question-bank-store.js` — question validation, SQLite persistence, and one-time JSON migration.
 - `src/question-bank-seed.js` — initial question and sample-answer data.
 
 ### Run the interviewer
 
-Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`) and Ollama installed on this computer.
+Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`), Python 3.11–3.13, and Ollama installed on this computer.
 
 1. Install project dependencies:
 
@@ -53,21 +56,32 @@ Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`) and Ollama ins
    npm install
    ```
 
-2. Download the default model if it is not already installed:
+2. Create a Python environment and install the AI service dependencies:
+
+   ```powershell
+   py -3.13 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+3. Download the default model if it is not already installed:
 
    ```powershell
    ollama pull qwen3:4b
    ```
 
-3. Ensure Ollama is running. The application expects its API at `http://127.0.0.1:11434`.
-4. On the first startup only, configure the Admin password in the shell. The username is `admin`. The password is salted and hashed into the `admin_credentials` table in `data/question-bank.sqlite`; it is never stored as plaintext. Subsequent startups can run without `ADMIN_PASSWORD`:
+4. Ensure Ollama is running. The AI service expects its API at `http://127.0.0.1:11434`.
+5. On the first startup only, configure the Admin password in the shell. The username is `admin`. The password is salted and hashed into the `admin_credentials` table in `data/question-bank.sqlite`; it is never stored as plaintext. Subsequent startups can run without `ADMIN_PASSWORD`:
 
    ```powershell
    $env:ADMIN_PASSWORD = "choose-a-local-password"
-   npm.cmd run interviewer
+   .\start-interviewer-stack.bat
    ```
 
-5. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in a supported browser, such as current Chrome or Edge.
+   The launcher starts the FastAPI service on `127.0.0.1:8000` and the Node.js application on `127.0.0.1:4173` in separate windows. To run them manually instead, start `ai_service.app:app` with Uvicorn, then run `npm.cmd run interviewer`.
+
+6. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in a supported browser, such as current Chrome or Edge.
+
+Run the Node.js tests with `npm test` and the AI service tests with `.venv\Scripts\python.exe -m unittest discover -s ai_service -p "test_*.py"`.
 
 ### SQLite setup and data
 
@@ -78,11 +92,11 @@ Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`) and Ollama ins
 
 The browser interface supports direct routes for `/candidate`, `/admin/login`, `/admin/questions`, `/interview/setup`, `/interview/session`, and `/interview/results`. Interview-session and results routes redirect to the candidate workspace if the in-memory session is unavailable.
 
-To select another model that is already installed in Ollama, set the environment variable before starting the server:
+To select another model that is already installed in Ollama, set the environment variable before starting both services:
 
 ```powershell
 $env:OLLAMA_MODEL = "your-model-name"
-npm.cmd run interviewer
+.\start-interviewer-stack.bat
 ```
 
 The browser requires speech synthesis and microphone speech recognition. Spoken prompts use an available browser voice; voice quality varies by device. The application does not persist interview transcripts; recognized text is sent to the local Ollama service for evaluation. Depending on the browser, microphone audio may be processed by its speech-recognition provider.

@@ -1,11 +1,56 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { mock } = require('node:test');
 const {
   roleLabels,
+  generateQuestions,
+  getModelStatus,
   validateEvaluation,
   validateQuestions,
   validateReport,
 } = require('../src/interviewer-model');
+
+test('sends question generation to the FastAPI AI workflow service', async (t) => {
+  const questions = [{
+    prompt: 'What is encapsulation?',
+    focus: 'Object-oriented fundamentals',
+    rubric: ['Definition', 'Purpose', 'Example'],
+  }];
+  const fetchMock = mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:8000/api/interview/start');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), {
+      role: 'oop',
+      experience: 'early',
+      difficulty: 'easy',
+      answerLength: 'short',
+      questionCount: 1,
+    });
+    return new Response(JSON.stringify({ questions, model: 'qwen3:4b' }), { status: 200 });
+  });
+  t.after(() => fetchMock.mock.restore());
+
+  const result = await generateQuestions('oop', 'early', 'easy', 'short', 1);
+  assert.equal(result.questions.length, 1);
+  assert.equal(result.questions[0].difficulty, 'easy');
+  assert.equal(result.questions[0].answerLength, 'short');
+});
+
+test('reports FastAPI AI service availability in model status', async (t) => {
+  const fetchMock = mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, 'http://127.0.0.1:8000/api/status');
+    return new Response(JSON.stringify({
+      ready: true,
+      available: true,
+      installed: true,
+      model: 'qwen3:4b',
+      error: '',
+    }), { status: 200 });
+  });
+  t.after(() => fetchMock.mock.restore());
+
+  assert.equal((await getModelStatus()).ready, true);
+});
 
 test('exposes Playwright automation as a supported interview focus', () => {
   assert.match(roleLabels.playwright, /Playwright.*framework/);
