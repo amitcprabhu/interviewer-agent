@@ -11,6 +11,7 @@ This repository contains browser-based job-search tools and a voice-based techni
 - Includes a Basic OOP focus with 27 foundational questions.
 - Candidates can start voice interviews without seeing the question bank.
 - Voice-only interview sessions with 1 to 15 generated questions, per-question evaluation, and a final report. The default is five questions.
+- Generated questions support short, long, one-line, one-word, and true-or-false answer styles.
 
 ### Architecture
 
@@ -82,6 +83,8 @@ Prerequisites: Node.js 22.5 or later (for built-in `node:sqlite`), Python 3.11â€
 6. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in a supported browser, such as current Chrome or Edge.
 
 Run the Node.js tests with `npm test` and the AI service tests with `.venv\Scripts\python.exe -m unittest discover -s ai_service -p "test_*.py"`.
+
+With both app services running, run `.venv\Scripts\python.exe ai_service\evaluate_quality.py` to generate questions for three representative setups. The report checks response structure, duplicates, Basic OOP language restrictions, and latency; review the printed questions for role relevance and difficulty calibration.
 
 ### SQLite setup and data
 

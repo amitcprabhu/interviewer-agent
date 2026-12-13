@@ -4,7 +4,7 @@ const REQUEST_TIMEOUT_MS = 120000;
 const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 15;
 const difficulties = ['easy', 'moderate', 'difficult'];
-const answerLengths = ['short', 'long'];
+const answerLengths = ['short', 'long', 'one-line', 'one-word', 'true-false'];
 
 const roleLabels = {
   java: 'Java engineering',

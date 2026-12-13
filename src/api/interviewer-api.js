@@ -17,6 +17,7 @@ const {
 const { QuestionBankError } = require('../question-bank-store');
 
 const maxRequestBytes = 80 * 1024;
+const answerLengths = ['short', 'long', 'one-line', 'one-word', 'true-false'];
 
 class ApiError extends Error {
   constructor(message, statusCode) {
@@ -78,7 +79,7 @@ function validateAnswerRequest(body) {
     throw new ApiError('Question rubric must contain between 3 and 6 items.', 400);
   }
   if (!['easy', 'moderate', 'difficult'].includes(question.difficulty)
-      || !['short', 'long'].includes(question.answerLength)) {
+      || !answerLengths.includes(question.answerLength)) {
     throw new ApiError('Question must include a supported difficulty and answer length.', 400);
   }
   const rubric = question.rubric.map((item) => requiredText(item, 'Rubric item', 240));
@@ -104,7 +105,7 @@ function validateReportRequest(body) {
     throw new ApiError('Choose a supported interview focus and experience level.', 400);
   }
   if (!['easy', 'moderate', 'difficult'].includes(body.difficulty)
-      || !['short', 'long'].includes(body.answerLength)) {
+      || !answerLengths.includes(body.answerLength)) {
     throw new ApiError('Choose a supported question difficulty and answer length.', 400);
   }
   if (!Array.isArray(body.answers) || body.answers.length < 1 || body.answers.length > MAX_QUESTION_COUNT) {
@@ -264,7 +265,7 @@ async function handleApiRequest(request, response, pathname, dependencies) {
     if (!hasKey(roleLabels, body.role)
         || !hasKey(experienceLabels, body.experience)
         || !['easy', 'moderate', 'difficult'].includes(body.difficulty)
-        || !['short', 'long'].includes(body.answerLength)
+        || !answerLengths.includes(body.answerLength)
         || !Number.isInteger(body.questionCount)
         || body.questionCount < MIN_QUESTION_COUNT
         || body.questionCount > MAX_QUESTION_COUNT) {

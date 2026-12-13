@@ -16,6 +16,13 @@
     [resultsView, '/interview/results'],
   ]);
   const viewByRoute = new Map(Array.from(routeByView, ([view, route]) => [route, view]));
+  const answerStyleLabels = {
+    short: 'Short answer',
+    long: 'Long answer',
+    'one-line': 'One-line answer',
+    'one-word': 'One-word answer',
+    'true-false': 'True or false',
+  };
   const form = document.getElementById('setup-form');
   const startButton = form.querySelector('button[type="submit"]');
   const voiceSupportNote = document.getElementById('voice-support-note');
@@ -374,7 +381,7 @@
     questionCountSummary.textContent = Number.isInteger(questionCount) && questionCount >= 1 && questionCount <= 15
       ? `${questionCount} model-generated question${questionCount === 1 ? '' : 's'}`
       : 'Choose between 1 and 15 questions';
-    document.getElementById('session-format-summary').textContent = `${capitalize(difficulty)} · ${answerLength}-answer practice`;
+    document.getElementById('session-format-summary').textContent = `${capitalize(difficulty)} · ${answerStyleLabels[answerLength]} practice`;
   }
 
   async function refreshModelStatus() {
@@ -501,7 +508,7 @@
     document.getElementById('question-category').textContent = roleLabels[session.role];
     document.getElementById('question-number').textContent = String(currentQuestion + 1).padStart(2, '0');
     document.getElementById('question-title').textContent = question.prompt;
-    document.getElementById('question-hint').textContent = `Focus: ${question.focus} · ${capitalize(question.difficulty || session.difficulty)} · ${capitalize(question.answerLength || session.answerLength)} answer`;
+    document.getElementById('question-hint').textContent = `Focus: ${question.focus} · ${capitalize(question.difficulty || session.difficulty)} · ${answerStyleLabels[question.answerLength || session.answerLength]}`;
     currentTranscript = '';
     transcriptDisplay.textContent = 'Your spoken answer will appear here.';
     feedbackPanel.classList.add('hidden');

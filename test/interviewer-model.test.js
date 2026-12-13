@@ -36,6 +36,29 @@ test('sends question generation to the FastAPI AI workflow service', async (t) =
   assert.equal(result.questions[0].answerLength, 'short');
 });
 
+test('accepts and forwards the constrained answer styles', async (t) => {
+  const styles = ['one-line', 'one-word', 'true-false'];
+  const forwardedStyles = [];
+  const fetchMock = mock.method(globalThis, 'fetch', async (_url, options) => {
+    forwardedStyles.push(JSON.parse(options.body).answerLength);
+    return new Response(JSON.stringify({
+      questions: [{
+        prompt: 'What is polymorphism?',
+        focus: 'Object-oriented fundamentals',
+        rubric: ['Definition', 'Purpose', 'Example'],
+      }],
+      model: 'qwen3:4b',
+    }), { status: 200 });
+  });
+  t.after(() => fetchMock.mock.restore());
+
+  for (const style of styles) {
+    await generateQuestions('java', 'early', 'easy', style, 1);
+  }
+
+  assert.deepEqual(forwardedStyles, styles);
+});
+
 test('reports FastAPI AI service availability in model status', async (t) => {
   const fetchMock = mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, 'http://127.0.0.1:8000/api/status');
